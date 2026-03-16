@@ -31,7 +31,7 @@ export const actions: Actions = {
 		if (!userExist) {
 			return fail(400, {
 				form,
-				message: 'Username atau password salah!'
+				message: 'Wrong username or password!'
 			})
 		}
 
@@ -40,7 +40,7 @@ export const actions: Actions = {
 		if (!isPasswordRight) {
 			return fail(400, {
 				form,
-				message: 'Username atau password salah!'
+				message: 'Wrong username or password!'
 			})
 		}
 
