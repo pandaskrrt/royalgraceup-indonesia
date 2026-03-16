@@ -30,19 +30,16 @@ enum OrderStatus {
 model User {
   id           String   @id @default(cuid())
   name         String
-  phoneNumber  String   @unique
+  phoneNumber  String   @unique          // utama untuk identifikasi & WA
   username     String?  @unique
   password     String
   role         Role
 
-  // Relations (sudah ada sebelumnya)
   customerOrders   Order[]         @relation("CustomerOrders")
   supplierOrders   Order[]         @relation("SupplierOrders")
   managedProducts  Product[]       @relation("SupplierProducts")
   adminActions     AdminAction[]
-
-  // Tambahkan ini → relasi balik untuk CustomerHistory
-  purchaseHistory  CustomerHistory[]
+  purchaseHistory  CustomerHistory[]   // ← relasi balik ke riwayat
 
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
@@ -57,11 +54,8 @@ model Product {
   name        String
   description String?
   price       Float
-  stock       Int      @default(0)
-  unit        String   // contoh: "kg", "ikat", "pcs", "gram", "lusin"
-  category    String?  // contoh: "Sayur Daun", "Sayur Buah", "Bumbu"
+  unit        String   
   isAvailable Boolean  @default(true)
-  imageUrl    String?  // URL gambar produk
 
   supplierId  String
   supplier    User     @relation("SupplierProducts", fields: [supplierId], references: [id])
@@ -74,7 +68,6 @@ model Product {
 
   @@index([supplierId])
   @@index([isAvailable])
-  @@index([category])
   @@map("products")
 }
 
@@ -156,12 +149,12 @@ model CustomerHistory {
   productId    String
   product      Product  @relation(fields: [productId], references: [id])
 
-  lastOrdered  DateTime               // Tanggal terakhir beli (diinput manual oleh admin)
-  totalOrders  Int      @default(1)   // Berapa kali pernah beli produk ini
-  lastPrice    Float?                 // Harga terakhir (opsional, untuk referensi)
-  notes        String?                // Catatan admin (misal: "Suka beli 5 ikat sekaligus")
+  lastOrdered  DateTime               // tanggal terakhir beli (manual atau otomatis update)
+  totalOrders  Int      @default(1)   // total kali beli produk ini
+  lastPrice    Float?                 // optional: harga terakhir offline/website
+  notes        String?                // catatan admin (misal: "Suka beli 10 kg sekaligus")
 
-  @@unique([customerId, productId])
+  @@unique([customerId, productId])    // satu customer hanya satu record per produk
   @@index([customerId])
   @@index([lastOrdered(sort: Desc)])
   @@map("customer_history")
