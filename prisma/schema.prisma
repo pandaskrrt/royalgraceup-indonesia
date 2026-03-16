@@ -1,21 +1,168 @@
 generator client {
-  provider = "prisma-client"
-  output   = "../generated/prisma"
+  provider = "prisma-client-js"   // ubah ke prisma-client-js kalau sebelumnya "prisma-client"
+  // HAPUS baris ini sepenuhnya:
+  // output   = "../generated/prisma"
 }
 
 datasource db {
   provider = "mysql"
 }
 
-model User {
-  id       String @id @default(cuid())
-  username String @unique
-  name     String
-  password String
-  role     Role
+enum Role {
+  CUSTOMER
+  SUPPLIER
+  ADMIN
 }
 
-enum Role {
-  ADMIN
-  USER
+enum OrderStatus {
+  PENDING               // Customer baru checkout, menunggu supplier
+  SUPPLIER_CONFIRMED    // Supplier konfirmasi stok tersedia
+  ADMIN_CONFIRMED       // Admin review & setuju lanjut ke invoice
+  INVOICE_CREATED       // Invoice sudah dibuat
+  INVOICE_SENT          // Invoice sudah dikirim via WA
+  PROCESSING            // Sedang diproses (packing, dll)
+  READY_FOR_SHIPPING    // Siap dikirim
+  SHIPPED               // Sudah dikirim
+  DELIVERED             // Sudah diterima customer
+  CANCELLED             // Dibatalkan (oleh customer/admin/supplier)
+}
+
+model User {
+  id           String   @id @default(cuid())
+  name         String
+  phoneNumber  String   @unique
+  username     String?  @unique
+  password     String
+  role         Role
+
+  // Relations (sudah ada sebelumnya)
+  customerOrders   Order[]         @relation("CustomerOrders")
+  supplierOrders   Order[]         @relation("SupplierOrders")
+  managedProducts  Product[]       @relation("SupplierProducts")
+  adminActions     AdminAction[]
+
+  // Tambahkan ini → relasi balik untuk CustomerHistory
+  purchaseHistory  CustomerHistory[]
+
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([phoneNumber])
+  @@index([role])
+  @@map("users")
+}
+
+model Product {
+  id          String   @id @default(cuid())
+  name        String
+  description String?
+  price       Float
+  stock       Int      @default(0)
+  unit        String   // contoh: "kg", "ikat", "pcs", "gram", "lusin"
+  category    String?  // contoh: "Sayur Daun", "Sayur Buah", "Bumbu"
+  isAvailable Boolean  @default(true)
+  imageUrl    String?  // URL gambar produk
+
+  supplierId  String
+  supplier    User     @relation("SupplierProducts", fields: [supplierId], references: [id])
+
+  orderItems  OrderItem[]
+  histories   CustomerHistory[]
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([supplierId])
+  @@index([isAvailable])
+  @@index([category])
+  @@map("products")
+}
+
+model Order {
+  id              String       @id @default(cuid())
+  orderNumber     String       @unique      // Contoh: ORD/20260316/00001
+  status          OrderStatus  @default(PENDING)
+  totalAmount     Float
+  notes           String?      // Catatan dari customer (misal: "Kurangin cabai pedes")
+
+  // Invoice fields
+  invoiceData     Json?                     // Bisa simpan detail invoice (items, pajak, diskon, PDF link, dll)
+  invoiceNumber   String?      @unique
+  invoiceSent     Boolean      @default(false)
+  invoiceSentAt   DateTime?
+
+  customerId      String
+  customer        User         @relation("CustomerOrders", fields: [customerId], references: [id])
+
+  supplierId      String?
+  supplier        User?        @relation("SupplierOrders", fields: [supplierId], references: [id])
+
+  items           OrderItem[]
+  adminActions    AdminAction[]
+
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+
+  @@index([customerId])
+  @@index([supplierId])
+  @@index([status])
+  @@index([createdAt(sort: Desc)])
+  @@map("orders")
+}
+
+model OrderItem {
+  id        String  @id @default(cuid())
+
+  orderId   String
+  order     Order   @relation(fields: [orderId], references: [id])
+
+  productId String
+  product   Product @relation(fields: [productId], references: [id])
+
+  quantity  Int
+  price     Float     // Harga satuan saat order (snapshot, tidak ikut perubahan harga produk)
+  subtotal  Float     // quantity * price
+
+  @@unique([orderId, productId])
+  @@map("order_items")
+}
+
+model AdminAction {
+  id          String      @id @default(cuid())
+  actionType  String      // Contoh: "SUPPLIER_CONFIRM", "ADMIN_CONFIRM", "CREATE_INVOICE", "SEND_INVOICE_WA", "CANCEL_ORDER"
+  description String?
+  metadata    Json?       // Info tambahan (misal: alasan cancel, link invoice)
+
+  adminId     String
+  admin       User        @relation(fields: [adminId], references: [id])
+
+  orderId     String
+  order       Order       @relation(fields: [orderId], references: [id])
+
+  createdAt   DateTime    @default(now())
+
+  @@index([orderId])
+  @@index([adminId])
+  @@index([actionType])
+  @@map("admin_actions")
+}
+
+model CustomerHistory {
+  id           String   @id @default(cuid())
+
+  customerId   String
+  customer     User     @relation(fields: [customerId], references: [id])
+
+  productId    String
+  product      Product  @relation(fields: [productId], references: [id])
+
+  lastOrdered  DateTime               // Tanggal terakhir beli (diinput manual oleh admin)
+  totalOrders  Int      @default(1)   // Berapa kali pernah beli produk ini
+  lastPrice    Float?                 // Harga terakhir (opsional, untuk referensi)
+  notes        String?                // Catatan admin (misal: "Suka beli 5 ikat sekaligus")
+
+  @@unique([customerId, productId])
+  @@index([customerId])
+  @@index([lastOrdered(sort: Desc)])
+  @@map("customer_history")
 }

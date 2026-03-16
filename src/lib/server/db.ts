@@ -6,7 +6,7 @@ import {
 	SECRET_DATABASE_USERNAME
 } from '$env/static/private'
 import { PrismaMariaDb } from '@prisma/adapter-mariadb'
-import { PrismaClient } from '../../../generated/prisma/client'
+import { PrismaClient } from '@prisma/client';
 
 const adapter = new PrismaMariaDb({
 	host: SECRET_DATABASE_HOSTNAME || 'localhost',
