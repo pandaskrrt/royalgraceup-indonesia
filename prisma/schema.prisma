@@ -1,7 +1,5 @@
 generator client {
-  provider = "prisma-client-js"   // ubah ke prisma-client-js kalau sebelumnya "prisma-client"
-  // HAPUS baris ini sepenuhnya:
-  // output   = "../generated/prisma"
+  provider = "prisma-client-js"
 }
 
 datasource db {
@@ -15,7 +13,7 @@ enum Role {
 }
 
 enum OrderStatus {
-  PENDING               // Customer baru checkout, menunggu supplier
+  PENDING               // Customer baru checkout, menunggu konfirmasi supplier
   SUPPLIER_CONFIRMED    // Supplier konfirmasi stok tersedia
   ADMIN_CONFIRMED       // Admin review & setuju lanjut ke invoice
   INVOICE_CREATED       // Invoice sudah dibuat
@@ -24,22 +22,21 @@ enum OrderStatus {
   READY_FOR_SHIPPING    // Siap dikirim
   SHIPPED               // Sudah dikirim
   DELIVERED             // Sudah diterima customer
-  CANCELLED             // Dibatalkan (oleh customer/admin/supplier)
+  CANCELLED             // Dibatalkan
 }
 
 model User {
   id           String   @id @default(cuid())
   name         String
-  phoneNumber  String   @unique          // utama untuk identifikasi & WA
+  phoneNumber  String   @unique
   username     String?  @unique
   password     String
   role         Role
 
+  // Relations
   customerOrders   Order[]         @relation("CustomerOrders")
-  supplierOrders   Order[]         @relation("SupplierOrders")
-  managedProducts  Product[]       @relation("SupplierProducts")
   adminActions     AdminAction[]
-  purchaseHistory  CustomerHistory[]   // ← relasi balik ke riwayat
+  purchaseHistory  CustomerHistory[]  // ← TAMBAHKAN INI untuk relasi balik
 
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
@@ -57,29 +54,25 @@ model Product {
   unit        String   
   isAvailable Boolean  @default(true)
 
-  supplierId  String
-  supplier    User     @relation("SupplierProducts", fields: [supplierId], references: [id])
-
+  // Relations
   orderItems  OrderItem[]
   histories   CustomerHistory[]
 
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
-  @@index([supplierId])
   @@index([isAvailable])
   @@map("products")
 }
 
 model Order {
   id              String       @id @default(cuid())
-  orderNumber     String       @unique      // Contoh: ORD/20260316/00001
+  orderNumber     String       @unique
   status          OrderStatus  @default(PENDING)
   totalAmount     Float
-  notes           String?      // Catatan dari customer (misal: "Kurangin cabai pedes")
+  notes           String?
 
-  // Invoice fields
-  invoiceData     Json?                     // Bisa simpan detail invoice (items, pajak, diskon, PDF link, dll)
+  invoiceData     Json?
   invoiceNumber   String?      @unique
   invoiceSent     Boolean      @default(false)
   invoiceSentAt   DateTime?
@@ -87,9 +80,7 @@ model Order {
   customerId      String
   customer        User         @relation("CustomerOrders", fields: [customerId], references: [id])
 
-  supplierId      String?
-  supplier        User?        @relation("SupplierOrders", fields: [supplierId], references: [id])
-
+  // Relations
   items           OrderItem[]
   adminActions    AdminAction[]
 
@@ -97,7 +88,6 @@ model Order {
   updatedAt       DateTime     @updatedAt
 
   @@index([customerId])
-  @@index([supplierId])
   @@index([status])
   @@index([createdAt(sort: Desc)])
   @@map("orders")
@@ -113,8 +103,8 @@ model OrderItem {
   product   Product @relation(fields: [productId], references: [id])
 
   quantity  Int
-  price     Float     // Harga satuan saat order (snapshot, tidak ikut perubahan harga produk)
-  subtotal  Float     // quantity * price
+  price     Float
+  subtotal  Float
 
   @@unique([orderId, productId])
   @@map("order_items")
@@ -122,9 +112,9 @@ model OrderItem {
 
 model AdminAction {
   id          String      @id @default(cuid())
-  actionType  String      // Contoh: "SUPPLIER_CONFIRM", "ADMIN_CONFIRM", "CREATE_INVOICE", "SEND_INVOICE_WA", "CANCEL_ORDER"
+  actionType  String
   description String?
-  metadata    Json?       // Info tambahan (misal: alasan cancel, link invoice)
+  metadata    Json?
 
   adminId     String
   admin       User        @relation(fields: [adminId], references: [id])
@@ -149,12 +139,12 @@ model CustomerHistory {
   productId    String
   product      Product  @relation(fields: [productId], references: [id])
 
-  lastOrdered  DateTime               // tanggal terakhir beli (manual atau otomatis update)
-  totalOrders  Int      @default(1)   // total kali beli produk ini
-  lastPrice    Float?                 // optional: harga terakhir offline/website
-  notes        String?                // catatan admin (misal: "Suka beli 10 kg sekaligus")
+  lastOrdered  DateTime
+  totalOrders  Int      @default(1)
+  lastPrice    Float?
+  notes        String?
 
-  @@unique([customerId, productId])    // satu customer hanya satu record per produk
+  @@unique([customerId, productId])
   @@index([customerId])
   @@index([lastOrdered(sort: Desc)])
   @@map("customer_history")
