@@ -35,13 +35,6 @@ export const actions: Actions = {
 			})
 		}
 
-		if (userExist.role === 'USER') {
-			return fail(400, {
-				form,
-				message: 'You are not an admin'
-			})
-		}
-
 		const isPasswordRight = await verify(userExist.password, password)
 
 		if (!isPasswordRight) {
@@ -52,7 +45,13 @@ export const actions: Actions = {
 		}
 
 		const authToken = await jwt.sign(
-			{ id: userExist.id, username: userExist.username, role: userExist.role },
+			{ 
+				id: userExist.id, 
+				username: userExist.username, 
+				role: userExist.role,
+				name: userExist.name,
+				phoneNumber: userExist.phoneNumber 
+			},
 			SECRET_JWT_TOKEN,
 			{ expiresIn: '24h' }
 		)
@@ -63,10 +62,20 @@ export const actions: Actions = {
 			maxAge: 60 * 60 * 24
 		})
 
+		// Jika ada callback URL, redirect ke sana
 		if (callback) {
 			redirect(303, callback)
 		}
 
-		redirect(303, '/admin')
+		// Redirect berdasarkan role
+		if (userExist.role === 'ADMIN') {
+			redirect(303, '/admin')
+		} else if (userExist.role === 'SUPPLIER') {
+			redirect(303, '/supplier')
+		} else if (userExist.role === 'CUSTOMER') {
+			redirect(303, '/customer')
+		} else {
+			redirect(303, '/')
+		}
 	}
 }
