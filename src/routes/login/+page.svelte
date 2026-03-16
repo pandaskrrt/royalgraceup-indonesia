@@ -1,17 +1,10 @@
-<!-- Login.svelte -->
 <script>
   import { onMount } from 'svelte';
 
   let email = '';
   let password = '';
-  let showPassword = false;
   let isLoading = false;
   let errorMessage = '';
-
-  // Toggle password visibility
-  const togglePassword = () => {
-    showPassword = !showPassword;
-  };
 
   // Handle form submission
   const handleSubmit = async (event) => {
@@ -62,9 +55,9 @@
           <path d="M30 40 Q20 30 25 20 Q30 10 40 15 Q35 25 30 40" fill="#10B981" opacity="0.8"/>
           <path d="M70 40 Q80 30 75 20 Q70 10 60 15 Q65 25 70 40" fill="#10B981" opacity="0.8"/>
         </svg>
-        <h1 class="app-name">Vegetables<span>Store</span></h1>
+        <h1 class="app-name">Sayur<span>Segar</span></h1>
       </div>
-      <p class="tagline">Welcome to the website</p>
+      <p class="tagline">Selamat datang di website kami</p>
     </div>
 
     <!-- Background Vegetables Illustration (Decorative) -->
@@ -102,7 +95,7 @@
               type="email"
               id="email"
               class="form-input"
-              placeholder="example@email.com / 08123456789"
+              placeholder="contoh@email.com / 08123456789"
               bind:value={email}
               autocomplete="email"
               inputmode="email"
@@ -112,48 +105,32 @@
           </div>
         </div>
 
-        <!-- Password Input with Working Eye Toggle -->
+       <!-- Password Input -->
         <div class="input-group">
-          <label for="password" class="input-label">Password</label>
+          <label for="password" class="input-label">Kata Sandi</label>
           <div class="input-wrapper">
-            <svg class="input-icon" width="20" height="20" viewBox="0 0 20 20" fill="none">
+            <!-- Icon kunci di kiri -->
+            <svg class="input-icon" width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
               <rect x="3.33333" y="8.33333" width="13.3333" height="8.33333" rx="2" stroke="#4CAF50" stroke-width="1.5"/>
               <path d="M6.66667 8.33333V5.83333C6.66667 4 8.33333 2.5 10 2.5C11.6667 2.5 13.3333 4 13.3333 5.83333V8.33333" stroke="#4CAF50" stroke-width="1.5"/>
             </svg>
+            
+            <!-- Input Password -->
             <input
-              type={showPassword ? 'text' : 'password'}
+              type="password"
               id="password"
               class="form-input"
-              placeholder="At least 8 characters"
+              placeholder="Minimal 8 karakter"
               bind:value={password}
               autocomplete="current-password"
               required
               disabled={isLoading}
               minlength="8"
             />
-            <!-- Eye Toggle Button - Fixed untuk Svelte 5 -->
-            <button
-              type="button"
-              class="toggle-password"
-              onclick={togglePassword} 
-              aria-label={showPassword ? 'Sembunyikan password' : 'Tampilkan password'}
-            >
-              {#if showPassword}
-                <!-- Eye open icon -->
-                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                  <path d="M12 5C7 5 2.73 8.11 1 12.5C2.73 16.89 7 20 12 20C17 20 21.27 16.89 23 12.5C21.27 8.11 17 5 12 5ZM12 17.5C9.24 17.5 7 15.26 7 12.5C7 9.74 9.24 7.5 12 7.5C14.76 7.5 17 9.74 17 12.5C17 15.26 14.76 17.5 12 17.5ZM12 9.5C10.34 9.5 9 10.84 9 12.5C9 14.16 10.34 15.5 12 15.5C13.66 15.5 15 14.16 15 12.5C15 10.84 13.66 9.5 12 9.5Z" fill="#4CAF50"/>
-                </svg>
-              {:else}
-                <!-- Eye closed icon -->
-                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                  <path d="M12 7C14.76 7 17 9.24 17 12C17 12.65 16.87 13.26 16.64 13.83L19.56 16.75C21.07 15.49 22.26 13.86 22.99 12C21.26 7.61 16.99 4 11.99 4C10.59 4 9.25 4.25 8.01 4.7L10.17 6.86C10.74 6.63 11.35 6.5 12 6.5V7ZM2.01 3.87L4.69 6.55C3.06 7.83 1.77 9.53 1 11.5C2.73 15.89 7 19.5 12 19.5C13.52 19.5 14.98 19.18 16.32 18.57L19.74 22L21.15 20.59L3.42 2.86L2.01 3.87ZM9.01 10.87L11.69 13.55C11.56 13.66 11.41 13.75 11.24 13.83C10.84 14.04 10.37 14.16 9.88 14.16C8.33 14.16 7.06 12.89 7.06 11.34C7.06 10.85 7.18 10.38 7.39 9.98C7.47 9.81 7.56 9.66 7.67 9.53L8.23 10.09L9.01 10.87ZM12.04 7.93L15.1 10.99C15.15 10.84 15.18 10.68 15.18 10.51C15.18 8.75 13.76 7.33 12 7.33C11.83 7.33 11.67 7.36 11.52 7.41L12.04 7.93Z" fill="#4CAF50"/>
-                </svg>
-              {/if}
-            </button>
           </div>
           <!-- Password hint -->
-          <span class="input-hint">At least 8 characters</span>
-        </div>
+          <span class="input-hint">Minimal 8 karakter</span>
+        </div>  
 
         <!-- Login Button -->
         <button
@@ -163,7 +140,7 @@
         >
           {#if isLoading}
             <span class="loading-spinner"></span>
-            <span>Processing...</span>
+            <span>Memproses...</span>
           {:else}
             Masuk
           {/if}
@@ -372,40 +349,6 @@
     margin-left: 4px;
   }
 
-  /* Toggle Password Button - Fixed untuk Svelte 5 */
-  .toggle-password {
-    position: absolute;
-    right: 8px;
-    top: 50%;
-    transform: translateY(-50%);
-    background: none;
-    border: none;
-    padding: 8px;
-    cursor: pointer;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    border-radius: 50%;
-    transition: background 0.2s;
-    min-width: 44px;
-    min-height: 44px;
-    z-index: 2;
-  }
-
-  .toggle-password:hover {
-    background: #F7FAFC;
-  }
-
-  .toggle-password:active {
-    background: #EDF2F7;
-  }
-
-  .toggle-password svg {
-    width: 24px;
-    height: 24px;
-    display: block;
-  }
-
   /* Login Button */
   .login-button {
     width: 100%;
@@ -455,39 +398,6 @@
 
   @keyframes spin {
     to { transform: rotate(360deg); }
-  }
-
-  /* Register Section */
-  .register-section {
-    text-align: center;
-    padding: 8px 0;
-  }
-
-  .register-text {
-    font-size: 15px;
-    color: #718096;
-  }
-
-  .register-link {
-    font-size: 15px;
-    color: #4CAF50;
-    text-decoration: none;
-    font-weight: 600;
-    padding: 8px;
-    min-height: 44px;
-    display: inline-flex;
-    align-items: center;
-  }
-
-  .register-link:hover {
-    text-decoration: underline;
-  }
-
-  /* Touch target improvements */
-  button, 
-  a,
-  .toggle-password {
-    touch-action: manipulation;
   }
 
   /* Responsive adjustments */
