@@ -26,7 +26,7 @@ enum OrderStatus {
 }
 
 model User {
-  id           String   @id @default(cuid())
+  id           Int      @id @default(autoincrement()) // AUTO INCREMENT
   name         String
   phoneNumber  String   @unique
   username     String?  @unique
@@ -46,7 +46,7 @@ model User {
 }
 
 model Product {
-  id          String   @id @default(cuid())  // String (cuid)
+  id          Int      @id @default(autoincrement()) // AUTO INCREMENT
   name        String
   price       Float
   unit        String
@@ -59,25 +59,25 @@ model Product {
 }
 
 model Order {
-  id              String       @id @default(cuid())
-  orderNumber     String       @unique
-  status          OrderStatus  @default(PENDING)
+  id              Int        @id @default(autoincrement()) // AUTO INCREMENT
+  orderNumber     String     @unique
+  status          OrderStatus @default(PENDING)
   totalAmount     Float
   notes           String?
 
   invoiceData     Json?
-  invoiceNumber   String?      @unique
-  invoiceSent     Boolean      @default(false)
+  invoiceNumber   String?    @unique
+  invoiceSent     Boolean    @default(false)
   invoiceSentAt   DateTime?
 
-  customerId      String
-  customer        User         @relation("CustomerOrders", fields: [customerId], references: [id])
+  customerId      Int
+  customer        User       @relation("CustomerOrders", fields: [customerId], references: [id])
 
   items           OrderItem[]
   adminActions    AdminAction[]
 
-  createdAt       DateTime     @default(now())
-  updatedAt       DateTime     @updatedAt
+  createdAt       DateTime   @default(now())
+  updatedAt       DateTime   @updatedAt
 
   @@index([customerId])
   @@index([status])
@@ -86,12 +86,12 @@ model Order {
 }
 
 model OrderItem {
-  id        String  @id @default(cuid())
+  id        Int   @id @default(autoincrement()) // AUTO INCREMENT
 
-  orderId   String
-  order     Order   @relation(fields: [orderId], references: [id])
+  orderId   Int
+  order     Order @relation(fields: [orderId], references: [id])
 
-  productId String  // String (sama dengan Product.id)
+  productId Int
   product   Product @relation(fields: [productId], references: [id])
 
   quantity  Int
@@ -103,18 +103,18 @@ model OrderItem {
 }
 
 model AdminAction {
-  id          String      @id @default(cuid())
+  id          Int      @id @default(autoincrement()) // AUTO INCREMENT
   actionType  String
   description String?
   metadata    Json?
 
-  adminId     String
-  admin       User        @relation(fields: [adminId], references: [id])
+  adminId     Int
+  admin       User     @relation(fields: [adminId], references: [id])
 
-  orderId     String
-  order       Order       @relation(fields: [orderId], references: [id])
+  orderId     Int
+  order       Order    @relation(fields: [orderId], references: [id])
 
-  createdAt   DateTime    @default(now())
+  createdAt   DateTime @default(now())
 
   @@index([orderId])
   @@index([adminId])
@@ -123,11 +123,11 @@ model AdminAction {
 }
 
 model CustomerHistory {
-  id           String   @id @default(cuid())
-  customerId   String
+  id           Int      @id @default(autoincrement()) // AUTO INCREMENT
+  customerId   Int
   customer     User     @relation(fields: [customerId], references: [id])
   
-  productId    String   // String (sama dengan Product.id)
+  productId    Int
   product      Product  @relation(fields: [productId], references: [id])
   
   lastOrdered  DateTime
