@@ -137,7 +137,7 @@
       
       <div class="logo-area">
         <img 
-          src="src/lib/assets/image/logo.jpeg"
+          src="/logo.png"
           alt="VegeAdmin Logo" 
           class="logo-image"
           width="40"
@@ -195,7 +195,7 @@
     <div class="sidebar-header">
       <div class="logo-area large">
         <img 
-          src="src/lib/assets/image/logo.jpeg"
+          src="/logo.png"
           alt="VegeAdmin Logo" 
           class="logo-image"
           width="40"
@@ -357,7 +357,7 @@
     background: var(--bg-hover);
   }
 
-  .logo-area {
+ .logo-area {
     display: flex;
     align-items: center;
     gap: 12px;
@@ -372,7 +372,7 @@
     border: 2px solid white;
   }
 
-  .logo-area.large {
+  .logo-area.large .logo-image {
     width: 48px;
     height: 48px;
     border-radius: 12px;
@@ -381,16 +381,25 @@
   .logo-text {
     font-size: 20px;
     font-weight: 600;
-    color: var(--dark-text);
+    color: var(--dark-text, #2D3748);
     letter-spacing: -0.5px;
   }
 
   .logo-text span {
-    color: var(--primary-green);
+    color: var(--primary-green, #4CAF50);
   }
 
   .logo-text.large {
     font-size: 24px;
+  }
+
+  /* Pastikan logo selalu terlihat */
+  .logo-area,
+  .logo-image,
+  .logo-text {
+    visibility: visible !important;
+    opacity: 1 !important;
+    display: flex !important;
   }
 
   .top-bar-right {
