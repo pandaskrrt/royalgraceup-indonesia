@@ -26,6 +26,7 @@
   let isMobileMenuOpen = $state(false);
   let isProfileMenuOpen = $state(false);
   let activeMenu = $state('dashboard');
+  let currentPath = $state('');
   
   // Menu items in English with Dashboard at the top
   const menuItems: MenuItem[] = [
@@ -71,6 +72,82 @@
       ]
     }
   ];
+
+  // Function to get current path
+  const getCurrentPath = (): string => {
+    if (typeof window !== 'undefined') {
+      return window.location.pathname;
+    }
+    return '';
+  };
+
+  // Function to determine active menu based on path
+  const updateActiveMenu = (path: string) => {
+    // Check dashboard
+    if (path === '/admin' || path === '/admin/') {
+      activeMenu = 'dashboard';
+      isOrderMenuOpen = false;
+      return;
+    }
+
+    // Check products
+    if (path.includes('/admin/products')) {
+      activeMenu = 'products';
+      isOrderMenuOpen = false;
+      return;
+    }
+
+    // Check customers
+    if (path.includes('/admin/customer')) {
+      activeMenu = 'customer';
+      isOrderMenuOpen = false;
+      return;
+    }
+
+    // Check orders and submenus
+    if (path.includes('/admin/orders')) {
+      activeMenu = 'orders';
+      // Open dropdown if on orders page
+      isOrderMenuOpen = true;
+      
+      // Check which child is active
+      if (path.includes('/admin/orders/process')) {
+        activeMenu = 'process-order';
+      } else if (path.includes('/admin/orders')) {
+        activeMenu = 'order-list';
+      }
+      return;
+    }
+  };
+
+  // Handle navigation click for regular menu
+  const handleMenuClick = (item: MenuItem) => {
+    if (!item.dropdown) {
+      activeMenu = item.id;
+    }
+    // Close mobile menu after click on mobile
+    if (window.innerWidth <= 768) {
+      isMobileMenuOpen = false;
+      document.body.style.overflow = '';
+    }
+  };
+
+  // Handle submenu click
+  const handleSubmenuClick = (child: MenuChild) => {
+    activeMenu = child.id;
+    // Close mobile menu after click on mobile
+    if (window.innerWidth <= 768) {
+      isMobileMenuOpen = false;
+      document.body.style.overflow = '';
+    }
+  };
+
+  // Handle dropdown trigger click
+  const handleDropdownClick = (item: MenuItem) => {
+    if (item.id === 'orders') {
+      toggleOrderMenu();
+    }
+  };
   
   // Toggle functions
   const toggleOrderMenu = () => {
@@ -110,8 +187,36 @@
   onMount(() => {
     document.addEventListener('click', handleClickOutside);
     
+    // Set initial path and active menu
+    currentPath = getCurrentPath();
+    updateActiveMenu(currentPath);
+
+    // Listen for popstate (browser back/forward)
+    const handlePopState = () => {
+      currentPath = getCurrentPath();
+      updateActiveMenu(currentPath);
+    };
+
+    window.addEventListener('popstate', handlePopState);
+
+    // Observe URL changes (for SPA navigation)
+    const observer = new MutationObserver(() => {
+      const newPath = getCurrentPath();
+      if (newPath !== currentPath) {
+        currentPath = newPath;
+        updateActiveMenu(currentPath);
+      }
+    });
+
+    observer.observe(document.querySelector('main') || document.body, {
+      childList: true,
+      subtree: true
+    });
+    
     return () => {
       document.removeEventListener('click', handleClickOutside);
+      window.removeEventListener('popstate', handlePopState);
+      observer.disconnect();
       document.body.style.overflow = '';
     };
   });
@@ -213,7 +318,7 @@
             <button 
               class="menu-link dropdown-trigger"
               class:active={activeMenu === item.id || item.children?.some(c => c.id === activeMenu)}
-              onclick={toggleOrderMenu}
+              onclick={() => handleDropdownClick(item)}
             >
               <span class="menu-icon">
                 <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
@@ -240,6 +345,7 @@
                     href={child.href} 
                     class="submenu-item"
                     class:active={activeMenu === child.id}
+                    onclick={() => handleSubmenuClick(child)}
                   >
                     <span class="submenu-icon">
                       <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
@@ -261,6 +367,7 @@
             href={item.href} 
             class="menu-item menu-link"
             class:active={activeMenu === item.id}
+            onclick={() => handleMenuClick(item)}
           >
             <span class="menu-icon">
               <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
