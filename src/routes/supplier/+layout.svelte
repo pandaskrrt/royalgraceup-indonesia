@@ -76,7 +76,7 @@
             <div class="logo">
                 <div class="logo-icon">
                     <img 
-                    src="src/lib/assets/image/logo.jpeg"
+                    src="/logo.png"
                     alt="VegeAdmin Logo" 
                     class="logo-image"
                     width="40"
