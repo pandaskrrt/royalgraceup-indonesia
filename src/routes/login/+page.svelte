@@ -21,18 +21,15 @@
     <div class="login-card">
       <div class="logo-section">
         <div class="logo-icon">
-          <svg width="48" height="48" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
-            <!-- Wortel -->
-            <path d="M45 30 L55 30 L60 50 L50 70 L40 50 L45 30" fill="#FF9800" opacity="0.9"/>
-            <!-- Daun wortel -->
-            <path d="M45 25 Q40 15 45 10 Q50 15 45 25" fill="#4CAF50"/>
-            <path d="M50 25 Q55 15 50 10 Q45 15 50 25" fill="#4CAF50"/>
-            <!-- Bayam -->
-            <path d="M30 40 Q20 30 25 20 Q30 10 40 15 Q35 25 30 40" fill="#10B981" opacity="0.8"/>
-            <path d="M70 40 Q80 30 75 20 Q70 10 60 15 Q65 25 70 40" fill="#10B981" opacity="0.8"/>
-          </svg>
+        <img 
+          src="src/lib/assets/image/logo.jpeg"
+          alt="VegeAdmin Logo" 
+          class="logo-image"
+          width="120"
+          height="120"
+        />
         </div>
-        <h1>Vegetables<span>Store</span></h1>
+        <h1>RGC<span>Login</span></h1>
         <p class="tagline">Fresh from farm to your table</p>
       </div>
 
@@ -109,7 +106,7 @@
       </form>
 
       <div class="footer-note">
-        <p>© 2026 VegetablesStore — Fresh Everyday</p>
+        <p>© 2026 RoyalGraceCup.LTD</p>
       </div>
     </div>
   </div>
@@ -161,9 +158,12 @@
   }
 
   .logo-icon {
-    margin-bottom: 16px;
-    filter: drop-shadow(0 4px 8px rgba(76, 175, 80, 0.2));
-  }
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  width: 100%;
+}
 
   .logo-section h1 {
     font-family: 'Quicksand', sans-serif;
