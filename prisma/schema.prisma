@@ -13,16 +13,16 @@ enum Role {
 }
 
 enum OrderStatus {
-  PENDING               // Customer baru checkout, menunggu konfirmasi supplier
-  SUPPLIER_CONFIRMED    // Supplier konfirmasi stok tersedia
-  ADMIN_CONFIRMED       // Admin review & setuju lanjut ke invoice
-  INVOICE_CREATED       // Invoice sudah dibuat
-  INVOICE_SENT          // Invoice sudah dikirim via WA
-  PROCESSING            // Sedang diproses (packing, dll)
-  READY_FOR_SHIPPING    // Siap dikirim
-  SHIPPED               // Sudah dikirim
-  DELIVERED             // Sudah diterima customer
-  CANCELLED             // Dibatalkan
+  PENDING
+  SUPPLIER_CONFIRMED
+  ADMIN_CONFIRMED
+  INVOICE_CREATED
+  INVOICE_SENT
+  PROCESSING
+  READY_FOR_SHIPPING
+  SHIPPED
+  DELIVERED
+  CANCELLED
 }
 
 model User {
@@ -33,10 +33,9 @@ model User {
   password     String
   role         Role
 
-  // Relations
   customerOrders   Order[]         @relation("CustomerOrders")
   adminActions     AdminAction[]
-  purchaseHistory  CustomerHistory[]  // ← TAMBAHKAN INI untuk relasi balik
+  purchaseHistory  CustomerHistory[]
 
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
@@ -47,21 +46,15 @@ model User {
 }
 
 model Product {
-  id          String   @id @default(cuid())
+  id          String   @id @default(cuid())  // String (cuid)
   name        String
-  description String?
   price       Float
-  unit        String   
-  isAvailable Boolean  @default(true)
-
-  // Relations
+  unit        String
   orderItems  OrderItem[]
   histories   CustomerHistory[]
-
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
-  @@index([isAvailable])
   @@map("products")
 }
 
@@ -80,7 +73,6 @@ model Order {
   customerId      String
   customer        User         @relation("CustomerOrders", fields: [customerId], references: [id])
 
-  // Relations
   items           OrderItem[]
   adminActions    AdminAction[]
 
@@ -99,7 +91,7 @@ model OrderItem {
   orderId   String
   order     Order   @relation(fields: [orderId], references: [id])
 
-  productId String
+  productId String  // String (sama dengan Product.id)
   product   Product @relation(fields: [productId], references: [id])
 
   quantity  Int
@@ -132,13 +124,12 @@ model AdminAction {
 
 model CustomerHistory {
   id           String   @id @default(cuid())
-
   customerId   String
   customer     User     @relation(fields: [customerId], references: [id])
-
-  productId    String
+  
+  productId    String   // String (sama dengan Product.id)
   product      Product  @relation(fields: [productId], references: [id])
-
+  
   lastOrdered  DateTime
   totalOrders  Int      @default(1)
   lastPrice    Float?
