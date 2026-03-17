@@ -75,20 +75,16 @@
         <div class="sidebar-header">
             <div class="logo">
                 <div class="logo-icon">
-                    <svg width="32" height="32" viewBox="0 0 32 32" fill="none">
-                        <path d="M16 4L4 10v12l12 6 12-6V10l-12-6z" fill="url(#gradient)" fill-opacity="0.2"/>
-                        <path d="M16 4v24M4 10l12 6 12-6" stroke="url(#gradient)" stroke-width="2"/>
-                        <circle cx="16" cy="16" r="4" fill="#FF9800"/>
-                        <defs>
-                            <linearGradient id="gradient" x1="4" y1="4" x2="28" y2="28" gradientUnits="userSpaceOnUse">
-                                <stop stop-color="#4CAF50"/>
-                                <stop offset="1" stop-color="#45a049"/>
-                            </linearGradient>
-                        </defs>
-                    </svg>
+                    <img 
+                    src="src/lib/assets/image/logo.jpeg"
+                    alt="VegeAdmin Logo" 
+                    class="logo-image"
+                    width="40"
+                    height="40"
+                    />
                 </div>
                 <div class="brand-text">
-                    <span class="brand-name">Vege<span>Supply</span></span>
+                    <span class="brand-name">RGC<span>Supply</span></span>
                 </div>
             </div>
             
@@ -123,7 +119,7 @@
         <!-- Footer -->
         <div class="sidebar-footer">
             <div class="footer-text">
-                <p>© 2026 VegeSupply</p>
+                <p>© 2026 RoyalGraceCup.LTD</p>
                 <p class="version">v1.0.0</p>
             </div>
         </div>
@@ -228,13 +224,9 @@
     }
 
     .logo-icon {
-        background: linear-gradient(135deg, #4CAF50, #45a049);
+        width: 48px;
+        height: 48px;
         border-radius: 12px;
-        padding: 8px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        box-shadow: 0 8px 16px -4px rgba(76, 175, 80, 0.3);
     }
 
     .brand-name {
