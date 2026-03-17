@@ -27,7 +27,7 @@
   let isProfileMenuOpen = $state(false);
   let activeMenu = $state('dashboard');
   
-  // Menu items in English
+  // Menu items in English with Dashboard at the top
   const menuItems: MenuItem[] = [
     {
       id: 'dashboard',
@@ -136,12 +136,14 @@
       </button>
       
       <div class="logo-area">
-        <svg class="logo-icon" width="32" height="32" viewBox="0 0 32 32" fill="none">
-          <path d="M16 4L4 10v12l12 6 12-6V10l-12-6z" fill="#4CAF50" fill-opacity="0.2" stroke="#4CAF50" stroke-width="2"/>
-          <path d="M16 16L8 12v8l8 4 8-4v-8l-8 4z" fill="#FF9800" fill-opacity="0.3" stroke="#FF9800" stroke-width="2"/>
-          <circle cx="16" cy="16" r="2" fill="#4CAF50"/>
-        </svg>
-        <span class="logo-text">VEGE<span>Admin</span></span>
+        <img 
+          src="src/lib/assets/image/logo.jpeg"
+          alt="VegeAdmin Logo" 
+          class="logo-image"
+          width="40"
+          height="40"
+        />
+        <span class="logo-text">RGC<span>admin</span></span>
       </div>
     </div>
     
@@ -153,7 +155,7 @@
             <span class="avatar-initials">AD</span>
           </div>
           <span class="profile-name-text">Admin</span>
-          <svg class="dropdown-arrow" width="20" height="20" viewBox="0 0 20 20" fill="none">
+          <svg class="dropdown-arrow" class:rotate={isProfileMenuOpen} width="20" height="20" viewBox="0 0 20 20" fill="none">
             <path d="M5 7.5L10 12.5L15 7.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
           </svg>
         </button>
@@ -192,12 +194,14 @@
   <aside class="sidebar" class:sidebar-open={isMobileMenuOpen}>
     <div class="sidebar-header">
       <div class="logo-area large">
-        <svg class="logo-icon" width="40" height="40" viewBox="0 0 40 40" fill="none">
-          <path d="M20 5L5 13v16l15 7 15-7V13l-15-8z" fill="#4CAF50" fill-opacity="0.2" stroke="#4CAF50" stroke-width="2"/>
-          <path d="M20 20L10 15v10l10 5 10-5V15l-10 5z" fill="#FF9800" fill-opacity="0.3" stroke="#FF9800" stroke-width="2"/>
-          <circle cx="20" cy="20" r="3" fill="#4CAF50"/>
-        </svg>
-        <span class="logo-text large">Admin<span>Fresh</span></span>
+        <img 
+          src="src/lib/assets/image/logo.jpeg"
+          alt="VegeAdmin Logo" 
+          class="logo-image"
+          width="40"
+          height="40"
+        />
+        <span class="logo-text large">RGC<span>admin</span></span>
       </div>
     </div>
     
@@ -272,8 +276,8 @@
     <!-- Sidebar Footer -->
     <div class="sidebar-footer">
       <div class="sidebar-footer-info">
-        <div class="version">v2.0.0</div>
-        <div class="copyright">© 2024 AdminFresh</div>
+        <div class="version">v1.0.0</div>
+        <div class="copyright">© 2026 RoyalGraceCup.LTD</div>
       </div>
     </div>
   </aside>
@@ -287,7 +291,7 @@
 </nav>
 
 <style>
-  /* CSS styles remain the same with minor updates */
+  /* CSS styles remain the same */
   * {
     margin: 0;
     padding: 0;
@@ -356,12 +360,22 @@
   .logo-area {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 12px;
   }
 
-  .logo-icon {
-    width: 32px;
-    height: 32px;
+  .logo-image {
+    width: 40px;
+    height: 40px;
+    border-radius: 10px;
+    object-fit: cover;
+    box-shadow: 0 2px 8px rgba(76, 175, 80, 0.2);
+    border: 2px solid white;
+  }
+
+  .logo-area.large {
+    width: 48px;
+    height: 48px;
+    border-radius: 12px;
   }
 
   .logo-text {
@@ -442,6 +456,10 @@
 
   .dropdown-arrow {
     transition: transform 0.3s ease;
+  }
+
+  .dropdown-arrow.rotate {
+    transform: rotate(180deg);
   }
 
   .dropdown-menu {
@@ -616,10 +634,6 @@
 
   .dropdown-trigger {
     justify-content: flex-start;
-  }
-
-  .dropdown-arrow.rotate {
-    transform: rotate(180deg);
   }
 
   .dropdown-submenu {
