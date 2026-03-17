@@ -22,7 +22,7 @@
       <div class="logo-section">
         <div class="logo-icon">
         <img 
-          src="src/lib/assets/image/logo.jpeg"
+          src="/logo.png"
           alt="VegeAdmin Logo" 
           class="logo-image"
           width="120"
