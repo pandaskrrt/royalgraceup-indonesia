@@ -1,29 +1,20 @@
 <script lang="ts">
     import type { PageProps } from './$types';
     import { goto } from '$app/navigation';
+    import { enhance } from '$app/forms';
+    import { invalidateAll } from '$app/navigation';
     
-    let { data }: PageProps = $props();
+    let { data, form }: PageProps = $props();
     
     // State for search
     let searchQuery = $state('');
     
     // State for modal
     let showModal = $state(false);
-    let selectedCustomer = $state<{
-        name: string;
-        phoneNumber: string;
-        username: string;
-        purchaseHistory: Array<{
-            id: string;
-            productName: string;
-            productPrice: number;
-            productUnit: string;
-            quantity: number;
-            lastPrice: number;
-            lastOrdered: Date;
-            notes?: string;
-        }>;
-    } | null>(null);
+    let showDeleteModal = $state(false);
+    let selectedCustomer = $state<any>(null);
+    let customerToDelete = $state<any>(null);
+    let isDeleting = $state(false);
     
     // Format date
     const formatDate = (date: Date | null) => {
@@ -67,6 +58,32 @@
         showModal = false;
         selectedCustomer = null;
     };
+    
+    // Open delete confirmation modal
+    const confirmDelete = (customer: typeof data.customers[0]) => {
+        customerToDelete = customer;
+        showDeleteModal = true;
+    };
+    
+    // Close delete modal
+    const closeDeleteModal = () => {
+        showDeleteModal = false;
+        customerToDelete = null;
+    };
+    
+    // Handle delete submit
+    const handleDeleteSubmit = () => {
+        isDeleting = true;
+        return async ({ result, update }: any) => {
+            await update();
+            isDeleting = false;
+            
+            if (result.type === 'success' && result.data?.success) {
+                closeDeleteModal();
+                await invalidateAll();
+            }
+        };
+    };
 </script>
 
 <div class="customers-page">
@@ -86,6 +103,21 @@
         </button>
     </div>
 
+    <!-- Messages -->
+    {#if form?.error}
+        <div class="message error">
+            <span>⚠️</span>
+            <span>{form.error}</span>
+        </div>
+    {/if}
+
+    {#if form?.success}
+        <div class="message success">
+            <span>✅</span>
+            <span>{form.message}</span>
+        </div>
+    {/if}
+
     <!-- Search Bar -->
     <div class="search-bar">
         <div class="search-input-wrapper">
@@ -100,10 +132,14 @@
                 bind:value={searchQuery}
             />
             {#if searchQuery}
-                <button class="clear-search" onclick={() => searchQuery = ''}>
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <button 
+                    class="clear-search" 
+                    onclick={() => searchQuery = ''}
+                >
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                         <path d="M18 6L6 18M6 6l12 12"/>
                     </svg>
+                    <span class="sr-only">Clear search</span>
                 </button>
             {/if}
         </div>
@@ -122,6 +158,7 @@
                     <th>Name</th>
                     <th>Contact</th>
                     <th>Username</th>
+                    <th>Orders</th>
                     <th>Actions</th>
                 </tr>
             </thead>
@@ -146,32 +183,45 @@
                         <td>
                             <span class="username">@{customer.username || '-'}</span>
                         </td>
+                        <td>
+                            <span class="order-badge">{customer.orderCount || 0}</span>
+                        </td>
                         <td class="actions-cell">
-    <button 
-        class="action-btn view" 
-        title="View Purchase History"
-        onclick={() => viewCustomerHistory(customer)}
-    >
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <circle cx="12" cy="12" r="3"/>
-            <path d="M22 12c-2.667 4.667-6 7-10 7s-7.333-2.333-10-7c2.667-4.667 6-7 10-7s7.333 2.333 10 7z"/>
-        </svg>
-    </button>
-    
-    <a 
-        href={`/admin/customers/edit/${customer.id}`}
-        class="action-btn edit" 
-        title="Edit Customer"
-    >
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"/>
-        </svg>
-    </a>
-</td>
+                            <button 
+                                class="action-btn view" 
+                                title="View Purchase History"
+                                onclick={() => viewCustomerHistory(customer)}
+                            >
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                    <circle cx="12" cy="12" r="3"/>
+                                    <path d="M22 12c-2.667 4.667-6 7-10 7s-7.333-2.333-10-7c2.667-4.667 6-7 10-7s7.333 2.333 10 7z"/>
+                                </svg>
+                            </button>
+                            
+                            <a 
+                                href={`/admin/customers/edit/${customer.id}`}
+                                class="action-btn edit" 
+                                title="Edit Customer"
+                            >
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                    <path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"/>
+                                </svg>
+                            </a>
+
+                            <button 
+                                class="action-btn delete" 
+                                title="Delete Customer"
+                                onclick={() => confirmDelete(customer)}
+                            >
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                    <path d="M3 6h18M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2"/>
+                                </svg>
+                            </button>
+                        </td>
                     </tr>
                 {:else}
                     <tr>
-                        <td colspan="4" class="empty-state">
+                        <td colspan="5" class="empty-state">
                             <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" opacity="0.5">
                                 <circle cx="12" cy="8" r="4"/>
                                 <path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/>
@@ -186,16 +236,38 @@
     </div>
 
     <!-- Modal for Purchase History -->
-    {#if showModal && selectedCustomer}
-        <div class="modal-overlay" onclick={closeModal}>
-            <div class="modal-content" onclick={(e) => e.stopPropagation()}>
+   {#if showModal && selectedCustomer}
+        <div 
+            class="modal-overlay" 
+            role="button"
+            tabindex="0"
+            aria-label="Close modal"
+            onclick={closeModal}
+            onkeydown={(e) => e.key === 'Enter' || e.key === 'Space' ? closeModal(e) : null}
+        >
+            <div 
+                class="modal-content" 
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="history-modal-title"
+                tabindex="-1"
+                onclick={(e) => e.stopPropagation()}
+                onkeydown={(e) => e.stopPropagation()}
+            >
                 <div class="modal-header">
                     <div class="modal-title">
-                        <h2>Purchase History</h2>
-                        <p class="customer-subtitle">{selectedCustomer.name} • @{selectedCustomer.username} • {selectedCustomer.phoneNumber}</p>
+                        <h2 id="history-modal-title">Purchase History</h2>
+                        <p class="customer-subtitle">
+                            {selectedCustomer.name} • @{selectedCustomer.username} • {selectedCustomer.phoneNumber}
+                        </p>
                     </div>
-                    <button class="modal-close" onclick={closeModal}>
-                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <button 
+                        class="modal-close" 
+                        onclick={closeModal}
+                        onkeydown={(e) => e.key === 'Enter' || e.key === 'Space' ? closeModal(e) : null}
+                        aria-label="Close modal"
+                    >
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                             <path d="M18 6L6 18M6 6l12 12"/>
                         </svg>
                     </button>
@@ -204,7 +276,7 @@
                 <div class="modal-body">
                     {#if selectedCustomer.purchaseHistory.length === 0}
                         <div class="empty-history">
-                            <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                            <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
                                 <circle cx="12" cy="12" r="10"/>
                                 <path d="M12 6v6l4 2"/>
                             </svg>
@@ -214,7 +286,6 @@
                         <div class="history-list">
                             {#each selectedCustomer.purchaseHistory as item (item.id)}
                                 <div class="history-item">
-                                    <!-- Header dengan tanggal -->
                                     <div class="history-header">
                                         <span class="history-date">{formatDate(item.lastOrdered)}</span>
                                         {#if item.notes}
@@ -222,7 +293,6 @@
                                         {/if}
                                     </div>
                                     
-                                    <!-- SATU BARIS untuk setiap produk -->
                                     <div class="product-row">
                                         <div class="product-info">
                                             <span class="product-name">{item.productName}</span>
@@ -243,6 +313,94 @@
                             {/each}
                         </div>
                     {/if}
+                </div>
+            </div>
+        </div>
+    {/if}
+
+    <!-- Delete Confirmation Modal -->
+    {#if showDeleteModal && customerToDelete}
+        <div 
+            class="modal-overlay" 
+            role="button"
+            tabindex="0"
+            aria-label="Close modal"
+            onclick={closeDeleteModal}
+            onkeydown={(e) => e.key === 'Enter' || e.key === 'Space' ? closeDeleteModal(e) : null}
+        >
+            <div 
+                class="modal-content delete-modal" 
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="delete-modal-title"
+                aria-describedby="delete-modal-description"
+                tabindex="-1"
+                onclick={(e) => e.stopPropagation()}
+                onkeydown={(e) => e.stopPropagation()}
+            >
+                <div class="modal-header">
+                    <h2 id="delete-modal-title">Delete Customer</h2>
+                    <button 
+                        class="modal-close" 
+                        onclick={closeDeleteModal}
+                        onkeydown={(e) => e.key === 'Enter' || e.key === 'Space' ? closeDeleteModal(e) : null}
+                        aria-label="Close modal"
+                    >
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                            <path d="M18 6L6 18M6 6l12 12"/>
+                        </svg>
+                    </button>
+                </div>
+
+                <div class="modal-body">
+                    <div class="delete-icon" aria-hidden="true">
+                        <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="#ef4444" stroke-width="1.5">
+                            <circle cx="12" cy="12" r="10"/>
+                            <path d="M12 8v4M12 16h.01"/>
+                        </svg>
+                    </div>
+                    
+                    <p id="delete-modal-description" class="delete-message">
+                        Are you sure you want to delete <strong>{customerToDelete.name}</strong>?
+                    </p>
+                    
+                    <p class="delete-warning">
+                        This action cannot be undone. All data associated with this customer will be permanently deleted.
+                    </p>
+
+                    <div class="delete-details">
+                        <p>• Phone: {customerToDelete.phoneNumber}</p>
+                        <p>• Username: @{customerToDelete.username}</p>
+                        <p>• Orders: {customerToDelete.orderCount || 0}</p>
+                        <p>• Purchase History: {customerToDelete.purchaseHistory.length} items</p>
+                    </div>
+                </div>
+
+                <div class="modal-footer">
+                    <button 
+                        class="btn btn-secondary" 
+                        onclick={closeDeleteModal}
+                        onkeydown={(e) => e.key === 'Enter' || e.key === 'Space' ? closeDeleteModal(e) : null}
+                    >
+                        Cancel
+                    </button>
+                    
+                    <form method="POST" action="?/deleteCustomer" use:enhance={handleDeleteSubmit}>
+                        <input type="hidden" name="customerId" value={String(customerToDelete.id)} />
+                        <button 
+                            type="submit" 
+                            class="btn btn-danger"
+                            disabled={isDeleting}
+                            aria-label={`Delete customer ${customerToDelete.name}`}
+                        >
+                            {#if isDeleting}
+                                <span class="spinner" aria-hidden="true"></span>
+                                Deleting...
+                            {:else}
+                                Delete Customer
+                            {/if}
+                        </button>
+                    </form>
                 </div>
             </div>
         </div>
@@ -396,7 +554,7 @@
     .customers-table {
         width: 100%;
         border-collapse: collapse;
-        min-width: 700px;
+        min-width: 800px;
     }
 
     .customers-table th {
@@ -467,6 +625,16 @@
         border: 1px solid #e2e8f0;
     }
 
+    .order-badge {
+        display: inline-block;
+        padding: 4px 10px;
+        background: #e2e8f0;
+        color: #1e293b;
+        border-radius: 30px;
+        font-size: 0.8rem;
+        font-weight: 600;
+    }
+
     /* Actions */
     .actions-cell {
         display: flex;
@@ -501,6 +669,24 @@
         background: #f1f5f9;
     }
 
+    .action-btn.view:hover {
+        background: #e3f2fd;
+        border-color: #1976d2;
+        color: #1976d2;
+    }
+
+    .action-btn.edit:hover {
+        background: #fff3e0;
+        border-color: #ed6c02;
+        color: #ed6c02;
+    }
+
+    .action-btn.delete:hover {
+        background: #fee2e2;
+        border-color: #ef4444;
+        color: #ef4444;
+    }
+
     .action-btn svg {
         stroke: currentColor;
         stroke-width: 1.8;
@@ -528,6 +714,40 @@
     .empty-sub {
         font-size: 0.85rem;
         color: #94a3b8;
+    }
+
+    /* Message */
+    .message {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 12px 20px;
+        border-radius: 12px;
+        margin-bottom: 20px;
+        animation: slideIn 0.3s ease;
+    }
+
+    .message.error {
+        background: #fee2e2;
+        border: 1px solid #fecaca;
+        color: #dc2626;
+    }
+
+    .message.success {
+        background: #dcfce7;
+        border: 1px solid #bbf7d0;
+        color: #16a34a;
+    }
+
+    @keyframes slideIn {
+        from {
+            opacity: 0;
+            transform: translateY(-10px);
+        }
+        to {
+            opacity: 1;
+            transform: translateY(0);
+        }
     }
 
     /* Modal Styles */
@@ -558,25 +778,23 @@
         animation: slideUp 0.3s ease;
     }
 
+    .delete-modal {
+        max-width: 450px;
+    }
+
     .modal-header {
         display: flex;
         justify-content: space-between;
-        align-items: flex-start;
-        padding: 24px;
+        align-items: center;
+        padding: 20px 24px;
         border-bottom: 1px solid #e2e8f0;
         background: #fafafa;
     }
 
-    .modal-title h2 {
-        font-size: 1.3rem;
+    .modal-header h2 {
+        font-size: 1.2rem;
         font-weight: 600;
         color: #1e293b;
-        margin-bottom: 4px;
-    }
-
-    .customer-subtitle {
-        font-size: 0.85rem;
-        color: #64748b;
     }
 
     .modal-close {
@@ -605,7 +823,15 @@
         max-height: calc(80vh - 100px);
     }
 
-    /* History List - SATU LIST */
+    .modal-footer {
+        display: flex;
+        justify-content: flex-end;
+        gap: 12px;
+        padding: 20px 24px;
+        border-top: 1px solid #e2e8f0;
+    }
+
+    /* History List */
     .history-list {
         display: flex;
         flex-direction: column;
@@ -655,7 +881,6 @@
         white-space: nowrap;
     }
 
-    /* SATU BARIS untuk setiap produk */
     .product-row {
         display: flex;
         align-items: center;
@@ -740,6 +965,92 @@
         font-weight: 500;
     }
 
+    /* Delete Modal Specific */
+    .delete-icon {
+        text-align: center;
+        margin: 20px 0;
+    }
+
+    .delete-message {
+        text-align: center;
+        font-size: 1.1rem;
+        color: #1e293b;
+        margin-bottom: 8px;
+    }
+
+    .delete-warning {
+        text-align: center;
+        color: #ef4444;
+        font-size: 0.9rem;
+        margin-bottom: 20px;
+        padding: 10px;
+        background: #fee2e2;
+        border-radius: 12px;
+    }
+
+    .delete-details {
+        background: #f8fafc;
+        border-radius: 12px;
+        padding: 16px;
+        margin-bottom: 10px;
+        font-size: 0.9rem;
+        color: #475569;
+    }
+
+    .delete-details p {
+        margin: 4px 0;
+    }
+
+    /* Buttons */
+    .btn {
+        padding: 10px 20px;
+        border: none;
+        border-radius: 30px;
+        font-size: 0.9rem;
+        font-weight: 500;
+        cursor: pointer;
+        transition: all 0.2s;
+        min-width: 100px;
+    }
+
+    .btn-secondary {
+        background: #f1f5f9;
+        color: #475569;
+    }
+
+    .btn-secondary:hover {
+        background: #e2e8f0;
+    }
+
+    .btn-danger {
+        background: #ef4444;
+        color: white;
+    }
+
+    .btn-danger:hover:not(:disabled) {
+        background: #dc2626;
+    }
+
+    .btn-danger:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+    }
+
+    .spinner {
+        display: inline-block;
+        width: 16px;
+        height: 16px;
+        border: 2px solid white;
+        border-top-color: transparent;
+        border-radius: 50%;
+        animation: spin 1s linear infinite;
+        margin-right: 6px;
+    }
+
+    @keyframes spin {
+        to { transform: rotate(360deg); }
+    }
+
     @keyframes fadeIn {
         from { opacity: 0; }
         to { opacity: 1; }
@@ -780,15 +1091,15 @@
         .search-input-wrapper {
             max-width: 100%;
         }
+
+        .customers-table {
+            min-width: 800px;
+        }
     }
 
     @media (max-width: 480px) {
         .customers-page {
             padding: 12px;
-        }
-
-        .customers-table {
-            min-width: 600px;
         }
 
         .modal-content {
