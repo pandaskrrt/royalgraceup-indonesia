@@ -1,5 +1,6 @@
 <script lang="ts">
     import type { PageProps } from './$types';
+    import { goto } from '$app/navigation';
 
     let { data }: PageProps = $props();
     
@@ -30,10 +31,9 @@
         return `${days}h lalu`;
     };
     
-    // Fungsi untuk konfirmasi order
-    const confirmOrder = async (orderId: string) => {
-        // Implementasi konfirmasi
-        console.log('Confirm order:', orderId);
+    // Fungsi untuk redirect ke halaman konfirmasi
+    const goToConfirmPage = (orderId: number) => {
+        goto(`/supplier/orders/${orderId}`);
     };
 </script>
 
@@ -143,7 +143,8 @@
                                 </div>
                                 <button 
                                     class="confirm-btn"
-                                    onclick={() => confirmOrder(order.id)}
+                                    onclick={() => goToConfirmPage(order.id)}
+                                    title="Konfirmasi Order"
                                 >
                                     ✓
                                 </button>
@@ -339,6 +340,13 @@
         padding: 14px;
         box-shadow: 0 2px 8px rgba(0,0,0,0.02);
         border: 1px solid #edf2f7;
+        cursor: pointer;
+        transition: all 0.2s;
+    }
+
+    .order-card:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 4px 12px rgba(0,0,0,0.05);
     }
 
     .order-card-header {
@@ -446,6 +454,13 @@
         justify-content: center;
         cursor: pointer;
         box-shadow: 0 4px 10px rgba(76, 175, 80, 0.3);
+        transition: all 0.2s;
+    }
+
+    .confirm-btn:hover {
+        background: #45a049;
+        transform: scale(1.05);
+        box-shadow: 0 6px 15px rgba(76, 175, 80, 0.4);
     }
 
     .confirm-btn:active {

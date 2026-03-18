@@ -20,11 +20,11 @@
         isProfileDropdownOpen = !isProfileDropdownOpen;
     };
     
-    // Logout function
+    // Logout function - redirect ke /logout
     const handleLogout = async (e: MouseEvent) => {
         e.stopPropagation();
-        // Implement logout logic
-        goto('/login');
+        // Redirect ke halaman logout
+        goto('/logout');
     };
     
     // Close mobile menu
@@ -76,11 +76,11 @@
             <div class="logo">
                 <div class="logo-icon">
                     <img 
-                    src="/logo.png"
-                    alt="VegeAdmin Logo" 
-                    class="logo-image"
-                    width="40"
-                    height="40"
+                        src="/logo.png"
+                        alt="RGC Supply Logo" 
+                        class="logo-image"
+                        width="40"
+                        height="40"
                     />
                 </div>
                 <div class="brand-text">
@@ -114,6 +114,18 @@
                     {/if}
                 </a>
             {/each}
+            
+            <!-- Logout Button di Sidebar (Desktop) -->
+            <div class="sidebar-logout desktop-only">
+                <button class="nav-item logout-item" onclick={handleLogout}>
+                    <span class="nav-icon">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                            <path d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/>
+                        </svg>
+                    </span>
+                    <span class="nav-title">Logout</span>
+                </button>
+            </div>
         </nav>
 
         <!-- Footer -->
@@ -136,7 +148,7 @@
             </button>
             
             <div class="mobile-brand">
-                <span class="brand-name">Vege<span>Supply</span></span>
+                <span class="brand-name">RGC<span>Supply</span></span>
             </div>
             
             <div class="mobile-actions">
@@ -144,7 +156,7 @@
                     <span class="mobile-badge">{data.pendingOrders}</span>
                 {/if}
                 
-                <!-- Avatar dengan dropdown di kanan -->
+                <!-- Avatar dengan dropdown di kanan (Mobile) -->
                 <div class="profile-container">
                     <button class="profile-avatar" onclick={toggleProfileDropdown}>
                         <span>SP</span>
@@ -229,6 +241,13 @@
         border-radius: 12px;
     }
 
+    .logo-image {
+        width: 40px;
+        height: 40px;
+        object-fit: contain;
+        border-radius: 8px;
+    }
+
     .brand-name {
         font-size: 1.3rem;
         font-weight: 800;
@@ -264,6 +283,8 @@
         flex: 1;
         padding: 24px 16px;
         overflow-y: auto;
+        display: flex;
+        flex-direction: column;
     }
 
     .nav-item {
@@ -278,6 +299,13 @@
         transition: all 0.3s;
         font-weight: 500;
         position: relative;
+        width: 100%;
+        background: none;
+        border: none;
+        cursor: pointer;
+        text-align: left;
+        font-family: inherit;
+        font-size: 0.95rem;
     }
 
     .nav-item:hover {
@@ -319,6 +347,24 @@
     .nav-item.active .badge {
         background: white;
         color: #4CAF50;
+    }
+
+    /* Logout item khusus */
+    .logout-item {
+        margin-top: 20px;
+        border-top: 1px solid rgba(76, 175, 80, 0.1);
+        padding-top: 16px;
+        color: #ef4444;
+    }
+
+    .logout-item:hover {
+        background: #fee2e2;
+        color: #dc2626;
+    }
+
+    .logout-item.active {
+        background: #dc2626;
+        color: white;
     }
 
     /* Sidebar Footer */
@@ -503,6 +549,11 @@
         to { opacity: 1; }
     }
 
+    /* Desktop only */
+    .desktop-only {
+        display: block;
+    }
+
     /* Responsive Design */
     @media (max-width: 768px) {
         .sidebar {
@@ -532,6 +583,10 @@
 
         .content-wrapper {
             padding: 16px;
+        }
+
+        .desktop-only {
+            display: none;
         }
     }
 
