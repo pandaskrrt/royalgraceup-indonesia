@@ -20,10 +20,9 @@
         isProfileDropdownOpen = !isProfileDropdownOpen;
     };
     
-    // Logout function - redirect ke /logout
+    // Logout function
     const handleLogout = async (e: MouseEvent) => {
         e.stopPropagation();
-        // Redirect ke halaman logout
         goto('/logout');
     };
     
@@ -55,11 +54,14 @@
             active: $page.url.pathname.startsWith('/supplier/history')
         }
     ];
+    
+    // Safe access untuk pendingOrders dengan default value
+    const pendingOrders = $derived(data?.pendingOrders ?? 0);
 </script>
 
 <svelte:head>
     <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="preconnect" href="https://fonts.gstatic.com">
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 </svelte:head>
 
@@ -97,7 +99,7 @@
 
         <!-- Navigation -->
         <nav class="sidebar-nav">
-            {#each menuItems as item}
+            {#each menuItems as item (item.href)}
                 <a 
                     href={item.href}
                     class="nav-item"
@@ -109,8 +111,8 @@
                         </svg>
                     </span>
                     <span class="nav-title">{item.title}</span>
-                    {#if item.title === 'Orders' && data?.pendingOrders > 0}
-                        <span class="badge">{data.pendingOrders}</span>
+                    {#if item.title === 'Orders' && pendingOrders > 0}
+                        <span class="badge">{pendingOrders}</span>
                     {/if}
                 </a>
             {/each}
@@ -152,8 +154,8 @@
             </div>
             
             <div class="mobile-actions">
-                {#if data?.pendingOrders > 0}
-                    <span class="mobile-badge">{data.pendingOrders}</span>
+                {#if pendingOrders > 0}
+                    <span class="mobile-badge">{pendingOrders}</span>
                 {/if}
                 
                 <!-- Avatar dengan dropdown di kanan (Mobile) -->
