@@ -102,7 +102,7 @@ export const actions: Actions = {
                 for (let i = 0; i < productIds.length; i++) {
                     if (productIds[i] && quantities[i]) {
                         orderItems.push({
-                            productId: productIds[i],
+                            productId: parseInt(productIds[i]), // KONVERSI KE INT!
                             quantity: parseInt(quantities[i])
                         });
                     }
@@ -111,16 +111,16 @@ export const actions: Actions = {
                 // Simpan ke database
                 for (const item of orderItems) {
                     const product = await db.product.findUnique({
-                        where: { id: item.productId }
+                        where: { id: item.productId } // SEKARANG INT
                     });
                     
                     if (product) {
                         await db.customerHistory.create({
                             data: {
                                 customerId: newUser.id,
-                                productId: item.productId,
+                                productId: item.productId, // INT
                                 lastOrdered: new Date(),
-                                totalOrders: 1,
+                                totalOrders: item.quantity,
                                 lastPrice: product.price,
                                 notes: `Initial order - Quantity: ${item.quantity}`
                             }
