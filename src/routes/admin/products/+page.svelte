@@ -1,7 +1,7 @@
 <script lang="ts">
     import type { PageProps } from './$types';
     import { enhance } from '$app/forms';
-    import { invalidateAll } from '$app/navigation';
+    import { goto } from '$app/navigation';
     
     let { data, form }: PageProps = $props();
     
@@ -64,16 +64,7 @@
         }).format(price);
     };
 
-    // Function to refresh data
-    const refreshData = async () => {
-        await invalidateAll();
-        // Update local products with new data from server
-        const response = await fetch('/admin/products');
-        const newData = await response.json();
-        products = newData.products;
-    };
-
-    // Handle add product submit
+    // Handle add product submit - VERSI SEDERHANA
     const handleAddSubmit = () => {
         isAdding = true;
         return async ({ result, update }: any) => {
@@ -81,16 +72,18 @@
             isAdding = false;
             
             if (result.type === 'success' && result.data?.addSuccess) {
-                // Refresh data
-                await refreshData();
-                
                 resetForm();
                 showAddModal = false;
+                
+                // Reload halaman setelah 300ms
+                setTimeout(() => {
+                    window.location.reload();
+                }, 300);
             }
         };
     };
 
-    // Handle edit product submit
+    // Handle edit product submit - VERSI SEDERHANA
     const handleEditSubmit = () => {
         isEditing = true;
         return async ({ result, update }: any) => {
@@ -98,17 +91,19 @@
             isEditing = false;
             
             if (result.type === 'success' && result.data?.editSuccess) {
-                // Refresh data
-                await refreshData();
-                
                 resetForm();
                 showEditModal = false;
                 selectedProduct = null;
+                
+                // Reload halaman setelah 300ms
+                setTimeout(() => {
+                    window.location.reload();
+                }, 300);
             }
         };
     };
 
-    // Handle delete product submit
+    // Handle delete product submit - VERSI SEDERHANA
     const handleDeleteSubmit = () => {
         isDeleting = true;
         return async ({ result, update }: any) => {
@@ -116,11 +111,13 @@
             isDeleting = false;
             
             if (result.type === 'success' && result.data?.deleteSuccess) {
-                // Refresh data
-                await refreshData();
-                
                 showDeleteModal = false;
                 selectedProduct = null;
+                
+                // Reload halaman setelah 300ms
+                setTimeout(() => {
+                    window.location.reload();
+                }, 300);
             }
         };
     };
@@ -129,7 +126,7 @@
     const openEditModal = (product: typeof products[0]) => {
         selectedProduct = product;
         formData = {
-            id: product.id,
+            id: product.id.toString(),
             name: product.name,
             price: product.price,
             unit: product.unit
@@ -173,14 +170,10 @@
             currentPage = 1;
         }
     });
-
-    // Watch for form success messages and refresh data
-    $effect(() => {
-        if (form?.addSuccess || form?.editSuccess || form?.deleteSuccess) {
-            refreshData();
-        }
-    });
 </script>
+
+<!-- Sisanya tetap sama, tidak perlu diubah -->
+
 
 <svelte:head>
     <title>Product Management | Admin</title>
@@ -476,7 +469,6 @@
                                 placeholder="e.g., Fresh Spinach"
                                 value={formData.name}
                                 required
-                                autofocus
                                 aria-required="true"
                             />
                         </div>
@@ -502,9 +494,9 @@
                                 <label for="unit">Unit *</label>
                                 <select id="unit" name="unit" class="form-select" value={formData.unit} required aria-required="true">
                                     <option value="" disabled>Select unit</option>
-                                    {#each unitOptions as option}
-                                        <option value={option.value}>{option.label}</option>
-                                    {/each}
+                                        {#each unitOptions as option (option.value)}
+                                            <option value={option.value}>{option.label}</option>
+                                        {/each}
                                 </select>
                             </div>
                         </div>
@@ -588,7 +580,7 @@
                                 <label for="edit-unit">Unit *</label>
                                 <select id="edit-unit" name="unit" class="form-select" value={formData.unit} required aria-required="true">
                                     <option value="" disabled>Select unit</option>
-                                    {#each unitOptions as option}
+                                    {#each unitOptions as option (option.value)}
                                         <option value={option.value}>{option.label}</option>
                                     {/each}
                                 </select>
