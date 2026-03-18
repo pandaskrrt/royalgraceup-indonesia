@@ -4,12 +4,13 @@
 
     let { data }: PageProps = $props();
     
-    // Format currency
+    // Format currency to SGD
     const formatCurrency = (amount: number) => {
-        return new Intl.NumberFormat('id-ID', {
+        return new Intl.NumberFormat('en-SG', {
             style: 'currency',
-            currency: 'IDR',
-            minimumFractionDigits: 0
+            currency: 'SGD',
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2
         }).format(amount);
     };
     
@@ -21,45 +22,81 @@
         yesterday.setDate(yesterday.getDate() - 1);
         
         if (d.toDateString() === today.toDateString()) {
-            return `Hari ini, ${d.getHours().toString().padStart(2, '0')}:${d.getMinutes().toString().padStart(2, '0')}`;
+            return `Today, ${d.getHours().toString().padStart(2, '0')}:${d.getMinutes().toString().padStart(2, '0')}`;
         } else if (d.toDateString() === yesterday.toDateString()) {
-            return `Kemarin, ${d.getHours().toString().padStart(2, '0')}:${d.getMinutes().toString().padStart(2, '0')}`;
+            return `Yesterday, ${d.getHours().toString().padStart(2, '0')}:${d.getMinutes().toString().padStart(2, '0')}`;
         } else {
-            return `${d.getDate()} ${d.toLocaleString('id-ID', { month: 'short' })}, ${d.getHours().toString().padStart(2, '0')}:${d.getMinutes().toString().padStart(2, '0')}`;
+            return d.toLocaleDateString('en-SG', { 
+                day: 'numeric', 
+                month: 'short', 
+                year: 'numeric',
+                hour: '2-digit',
+                minute: '2-digit'
+            });
         }
     };
     
     // Navigate to order detail
-    const viewOrderDetail = (orderId: string) => {
+    const viewOrderDetail = (orderId: number) => {
         goto(`/supplier/orders/${orderId}`);
     };
 </script>
 
 <div class="orders-page">
-    <!-- Header -->
+    <!-- Header dengan Info Hari Ini -->
     <div class="header">
-        <h1>Orders</h1>
+        <div>
+            <h1>Orders</h1>
+            <p class="date-info">{data.stats.date}</p>
+        </div>
         <div class="header-stats">
-            <span class="stat-badge pending">{data.pendingOrders.length} Pending</span>
+            <span class="stat-badge pending">{data.pendingOrders.length} Pending Today</span>
         </div>
     </div>
 
-    <!-- Pending Orders Section -->
+    <!-- Stats Cards untuk Hari Ini -->
+    <div class="stats-row">
+        <div class="stat-card pending">
+            <div class="stat-icon">⏳</div>
+            <div class="stat-content">
+                <span class="stat-label">Pending Today</span>
+                <span class="stat-value">{data.stats.totalPendingToday}</span>
+            </div>
+        </div>
+
+        <div class="stat-card confirmed">
+            <div class="stat-icon">✅</div>
+            <div class="stat-content">
+                <span class="stat-label">Confirmed Today</span>
+                <span class="stat-value">{data.stats.totalConfirmedToday}</span>
+            </div>
+        </div>
+
+        <div class="stat-card total">
+            <div class="stat-icon">📦</div>
+            <div class="stat-content">
+                <span class="stat-label">Total Today</span>
+                <span class="stat-value">{data.stats.totalOrdersToday}</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Pending Orders Section - Hari Ini -->
     <div class="section">
         <div class="section-header">
-            <h2>Need Confirmation</h2>
+            <h2>Need Confirmation (Today)</h2>
             <span class="section-badge">{data.pendingOrders.length}</span>
         </div>
 
         {#if data.pendingOrders.length === 0}
             <div class="empty-state">
                 <div class="empty-icon">✅</div>
-                <p>Semua order sudah dikonfirmasi</p>
-                <span class="empty-sub">Tidak ada order pending</span>
+                <p>All orders confirmed for today</p>
+                <span class="empty-sub">No pending orders</span>
             </div>
         {:else}
             <div class="order-list">
-                {#each data.pendingOrders as order}
+                {#each data.pendingOrders as order (order.id)}
                     <div class="order-card pending" onclick={() => viewOrderDetail(order.id)}>
                         <div class="order-card-header">
                             <div class="order-info">
@@ -74,10 +111,11 @@
                                 <div class="preview-item">
                                     <span>{item.product.name}</span>
                                     <span>{item.quantity} {item.product.unit}</span>
+                                    <span class="preview-price">{formatCurrency(item.product.price)}</span>
                                 </div>
                             {/each}
                             {#if order.items.length > 2}
-                                <div class="more-items">+{order.items.length - 2} item lainnya</div>
+                                <div class="more-items">+{order.items.length - 2} more items</div>
                             {/if}
                         </div>
 
@@ -87,7 +125,7 @@
                                 <span class="total-value">{formatCurrency(order.totalAmount)}</span>
                             </div>
                             <div class="action-hint">
-                                <span>Klik untuk konfirmasi →</span>
+                                <span>Click to confirm →</span>
                             </div>
                         </div>
                     </div>
@@ -96,15 +134,15 @@
         {/if}
     </div>
 
-    <!-- Confirmed Orders Section -->
+    <!-- Confirmed Orders Section - Hari Ini -->
     {#if data.confirmedOrders.length > 0}
         <div class="section">
             <div class="section-header">
-                <h2>Confirmed Orders</h2>
+                <h2>Confirmed Today</h2>
             </div>
 
             <div class="confirmed-list">
-                {#each data.confirmedOrders as order}
+                {#each data.confirmedOrders as order (order.id)}
                     <div class="confirmed-card">
                         <div class="confirmed-header">
                             <span class="confirmed-number">{order.orderNumber}</span>
@@ -142,6 +180,12 @@
         font-size: 1.6rem;
         font-weight: 700;
         color: #1e293b;
+        margin-bottom: 4px;
+    }
+
+    .date-info {
+        font-size: 0.85rem;
+        color: #64748b;
     }
 
     .header-stats {
@@ -159,6 +203,65 @@
     .stat-badge.pending {
         background: #FF9800;
         color: white;
+    }
+
+    /* Stats Row */
+    .stats-row {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 12px;
+        margin-bottom: 24px;
+    }
+
+    .stat-card {
+        background: white;
+        border-radius: 16px;
+        padding: 16px;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        box-shadow: 0 2px 8px rgba(0,0,0,0.02);
+        border: 1px solid #edf2f7;
+    }
+
+    .stat-card.pending {
+        border-left: 4px solid #FF9800;
+    }
+
+    .stat-card.confirmed {
+        border-left: 4px solid #4CAF50;
+    }
+
+    .stat-card.total {
+        border-left: 4px solid #2196F3;
+    }
+
+    .stat-icon {
+        font-size: 1.8rem;
+        min-width: 40px;
+        text-align: center;
+    }
+
+    .stat-content {
+        flex: 1;
+    }
+
+    .stat-label {
+        display: block;
+        font-size: 0.7rem;
+        color: #64748b;
+        font-weight: 500;
+        margin-bottom: 4px;
+        text-transform: uppercase;
+        letter-spacing: 0.3px;
+    }
+
+    .stat-value {
+        display: block;
+        font-size: 1.4rem;
+        font-weight: 700;
+        color: #1e293b;
+        line-height: 1.2;
     }
 
     /* Section */
@@ -268,6 +371,11 @@
 
     .preview-item:not(:last-child) {
         border-bottom: 1px dashed #e2e8f0;
+    }
+
+    .preview-price {
+        font-weight: 500;
+        color: #4CAF50;
     }
 
     .more-items {
@@ -397,5 +505,12 @@
     /* Touch-friendly */
     .order-card, .confirmed-card {
         touch-action: manipulation;
+    }
+
+    /* Responsive */
+    @media (max-width: 640px) {
+        .stats-row {
+            grid-template-columns: 1fr;
+        }
     }
 </style>
