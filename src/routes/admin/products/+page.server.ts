@@ -1,6 +1,6 @@
 import type { PageServerLoad, Actions } from './$types';
-import { fail, redirect } from '@sveltejs/kit';
 import { db } from '$lib/server/db';
+import { redirect, fail } from '@sveltejs/kit';
 
 export const load: PageServerLoad = async ({ locals, url }) => {
     const session = locals.session;
@@ -9,10 +9,19 @@ export const load: PageServerLoad = async ({ locals, url }) => {
     }
 
     const products = await db.product.findMany({
+        select: {
+            id: true,
+            name: true,
+            supplierPrice: true,
+            sellingPrice: true,
+            unit: true
+        },
         orderBy: {
             name: 'asc'
         }
     });
+
+    console.log('Products loaded:', products); // Debug: cek data dari database
 
     if (url.searchParams.has('data')) {
         return { products };
@@ -32,10 +41,13 @@ export const actions: Actions = {
 
         const formData = await request.formData();
         const name = formData.get('name') as string;
-        const price = formData.get('price') as string;
+        const supplierPrice = formData.get('supplierPrice') as string;
+        const sellingPrice = formData.get('sellingPrice') as string;
         const unit = formData.get('unit') as string;
 
-        if (!name || !price || !unit) {
+        console.log('Form data:', { name, supplierPrice, sellingPrice, unit }); // Debug
+
+        if (!name || !supplierPrice || !sellingPrice || !unit) {
             return fail(400, { 
                 error: 'All fields are required!',
                 addError: true
@@ -43,15 +55,19 @@ export const actions: Actions = {
         }
 
         try {
-            const priceNum = parseFloat(price);
+            const supplierPriceNum = parseFloat(supplierPrice);
+            const sellingPriceNum = parseFloat(sellingPrice);
             
-            await db.product.create({
+            const newProduct = await db.product.create({
                 data: {
                     name,
-                    price: priceNum,
+                    supplierPrice: supplierPriceNum,
+                    sellingPrice: sellingPriceNum,
                     unit
                 }
             });
+
+            console.log('Product created:', newProduct); // Debug
 
             return { 
                 addSuccess: true, 
@@ -76,10 +92,11 @@ export const actions: Actions = {
         const formData = await request.formData();
         const id = formData.get('id') as string;
         const name = formData.get('name') as string;
-        const price = formData.get('price') as string;
+        const supplierPrice = formData.get('supplierPrice') as string;
+        const sellingPrice = formData.get('sellingPrice') as string;
         const unit = formData.get('unit') as string;
 
-        if (!id || !name || !price || !unit) {
+        if (!id || !name || !supplierPrice || !sellingPrice || !unit) {
             return fail(400, { 
                 error: 'All fields are required!',
                 editError: true
@@ -87,17 +104,21 @@ export const actions: Actions = {
         }
 
         try {
-            const priceNum = parseFloat(price);
-            const idNum = parseInt(id); // Konversi ke integer
+            const supplierPriceNum = parseFloat(supplierPrice);
+            const sellingPriceNum = parseFloat(sellingPrice);
+            const idNum = parseInt(id);
             
-            await db.product.update({
+            const updatedProduct = await db.product.update({
                 where: { id: idNum },
                 data: {
                     name,
-                    price: priceNum,
+                    supplierPrice: supplierPriceNum,
+                    sellingPrice: sellingPriceNum,
                     unit
                 }
             });
+
+            console.log('Product updated:', updatedProduct); // Debug
 
             return { 
                 editSuccess: true, 
@@ -130,7 +151,7 @@ export const actions: Actions = {
         }
 
         try {
-            const idNum = parseInt(id); // Konversi ke integer
+            const idNum = parseInt(id);
             
             await db.product.delete({
                 where: { id: idNum }

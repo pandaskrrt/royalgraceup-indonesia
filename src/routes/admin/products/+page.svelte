@@ -24,11 +24,13 @@
     let formData = $state<{
         id?: string;
         name: string;
-        price: number | string;
+        supplierPrice: number | string;
+        sellingPrice: number | string;
         unit: string;
     }>({
         name: '',
-        price: '',
+        supplierPrice: '',
+        sellingPrice: '',
         unit: 'kg'
     });
 
@@ -56,6 +58,7 @@
 
     // Format price to SGD
     const formatPrice = (price: number): string => {
+        if (!price && price !== 0) return 'SGD $0.00';
         return new Intl.NumberFormat('en-SG', {
             style: 'currency',
             currency: 'SGD',
@@ -64,7 +67,7 @@
         }).format(price);
     };
 
-    // Handle add product submit - VERSI SEDERHANA
+    // Handle add product submit
     const handleAddSubmit = () => {
         isAdding = true;
         return async ({ result, update }: any) => {
@@ -74,8 +77,6 @@
             if (result.type === 'success' && result.data?.addSuccess) {
                 resetForm();
                 showAddModal = false;
-                
-                // Reload halaman setelah 300ms
                 setTimeout(() => {
                     window.location.reload();
                 }, 300);
@@ -83,7 +84,7 @@
         };
     };
 
-    // Handle edit product submit - VERSI SEDERHANA
+    // Handle edit product submit
     const handleEditSubmit = () => {
         isEditing = true;
         return async ({ result, update }: any) => {
@@ -94,8 +95,6 @@
                 resetForm();
                 showEditModal = false;
                 selectedProduct = null;
-                
-                // Reload halaman setelah 300ms
                 setTimeout(() => {
                     window.location.reload();
                 }, 300);
@@ -103,7 +102,7 @@
         };
     };
 
-    // Handle delete product submit - VERSI SEDERHANA
+    // Handle delete product submit
     const handleDeleteSubmit = () => {
         isDeleting = true;
         return async ({ result, update }: any) => {
@@ -113,8 +112,6 @@
             if (result.type === 'success' && result.data?.deleteSuccess) {
                 showDeleteModal = false;
                 selectedProduct = null;
-                
-                // Reload halaman setelah 300ms
                 setTimeout(() => {
                     window.location.reload();
                 }, 300);
@@ -128,7 +125,8 @@
         formData = {
             id: product.id.toString(),
             name: product.name,
-            price: product.price,
+            supplierPrice: product.supplierPrice,
+            sellingPrice: product.sellingPrice,
             unit: product.unit
         };
         showEditModal = true;
@@ -144,7 +142,8 @@
     const resetForm = () => {
         formData = {
             name: '',
-            price: '',
+            supplierPrice: '',
+            sellingPrice: '',
             unit: 'kg'
         };
     };
@@ -170,10 +169,32 @@
             currentPage = 1;
         }
     });
+    
+    // Profit calculator for modal
+    $effect(() => {
+        if (typeof window !== 'undefined') {
+            setTimeout(() => {
+                const supplierPriceInput = document.getElementById('supplierPrice') as HTMLInputElement;
+                const sellingPriceInput = document.getElementById('sellingPrice') as HTMLInputElement;
+                const profitSpan = document.getElementById('profit-margin');
+                
+                if (supplierPriceInput && sellingPriceInput && profitSpan) {
+                    const calculateProfit = () => {
+                        const cost = parseFloat(supplierPriceInput.value) || 0;
+                        const sell = parseFloat(sellingPriceInput.value) || 0;
+                        const profit = sell - cost;
+                        const margin = cost > 0 ? (profit / cost * 100).toFixed(1) : 0;
+                        profitSpan.textContent = `${margin}% (${profit.toFixed(2)} SGD)`;
+                    };
+                    
+                    supplierPriceInput.addEventListener('input', calculateProfit);
+                    sellingPriceInput.addEventListener('input', calculateProfit);
+                    calculateProfit();
+                }
+            }, 100);
+        }
+    });
 </script>
-
-<!-- Sisanya tetap sama, tidak perlu diubah -->
-
 
 <svelte:head>
     <title>Product Management | Admin</title>
@@ -233,7 +254,7 @@
         </div>
     {/if}
 
-    <!-- Search Bar Only -->
+    <!-- Search Bar -->
     <div class="search-bar">
         <div class="search-wrapper">
             <svg class="search-icon" width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true">
@@ -267,11 +288,11 @@
             <thead>
                 <tr>
                     <th scope="col">Product Name</th>
-                    <th scope="col">Price</th>
                     <th scope="col">Unit</th>
+                    <th scope="col">Supplier Price</th>
+                    <th scope="col">Selling Price</th>
                     <th scope="col">Actions</th>
-                </tr>
-            </thead>
+                </thead>
             <tbody>
                 {#each paginatedProducts as product (product.id)}
                     <tr>
@@ -285,10 +306,11 @@
                                 <span class="name">{product.name}</span>
                             </div>
                         </td>
-                        <td class="price">{formatPrice(product.price)}</td>
                         <td class="unit">
                             <span class="unit-badge">{product.unit}</span>
                         </td>
+                        <td class="supplier-price">{formatPrice(product.supplierPrice)}</td>
+                        <td class="selling-price">{formatPrice(product.sellingPrice)}</td>
                         <td class="actions">
                             <button 
                                 class="action-btn edit"
@@ -314,7 +336,7 @@
                     </tr>
                 {:else}
                     <tr>
-                        <td colspan="4" class="empty-state">
+                        <td colspan="5" class="empty-state">
                             <div class="empty-state-content">
                                 <svg width="64" height="64" viewBox="0 0 64 64" fill="none" aria-hidden="true">
                                     <circle cx="32" cy="32" r="24" stroke="#E2E8F0" stroke-width="2"/>
@@ -347,14 +369,18 @@
                 
                 <div class="card-body">
                     <div class="detail-row">
-                        <span class="label">Price</span>
-                        <span class="value price">{formatPrice(product.price)}</span>
-                    </div>
-                    <div class="detail-row">
                         <span class="label">Unit</span>
                         <span class="value unit">
                             <span class="unit-badge">{product.unit}</span>
                         </span>
+                    </div>
+                    <div class="detail-row">
+                        <span class="label">Supplier Price</span>
+                        <span class="value supplier-price">{formatPrice(product.supplierPrice)}</span>
+                    </div>
+                    <div class="detail-row">
+                        <span class="label">Selling Price</span>
+                        <span class="value selling-price">{formatPrice(product.sellingPrice)}</span>
                     </div>
                 </div>
                 
@@ -469,36 +495,59 @@
                                 placeholder="e.g., Fresh Spinach"
                                 value={formData.name}
                                 required
+                                autofocus
                                 aria-required="true"
                             />
                         </div>
                         
+                        <div class="form-group">
+                            <label for="unit">Unit *</label>
+                            <select id="unit" name="unit" class="form-select" value={formData.unit} required aria-required="true">
+                                <option value="" disabled>Select unit</option>
+                                {#each unitOptions as option (option.value)}
+                                    <option value={option.value}>{option.label}</option>
+                                {/each}
+                            </select>
+                        </div>
+                        
                         <div class="form-row">
                             <div class="form-group">
-                                <label for="price">Price (SGD) *</label>
+                                <label for="supplierPrice">Supplier Price (SGD) *</label>
                                 <input
                                     type="number"
-                                    id="price"
-                                    name="price"
+                                    id="supplierPrice"
+                                    name="supplierPrice"
                                     class="form-input"
                                     placeholder="5.00"
                                     min="0"
                                     step="0.01"
-                                    value={formData.price}
+                                    value={formData.supplierPrice}
                                     required
                                     aria-required="true"
                                 />
+                                <small class="input-hint">Cost price from supplier</small>
                             </div>
                             
                             <div class="form-group">
-                                <label for="unit">Unit *</label>
-                                <select id="unit" name="unit" class="form-select" value={formData.unit} required aria-required="true">
-                                    <option value="" disabled>Select unit</option>
-                                        {#each unitOptions as option (option.value)}
-                                            <option value={option.value}>{option.label}</option>
-                                        {/each}
-                                </select>
+                                <label for="sellingPrice">Selling Price (SGD) *</label>
+                                <input
+                                    type="number"
+                                    id="sellingPrice"
+                                    name="sellingPrice"
+                                    class="form-input"
+                                    placeholder="5.00"
+                                    min="0"
+                                    step="0.01"
+                                    value={formData.sellingPrice}
+                                    required
+                                    aria-required="true"
+                                />
+                                <small class="input-hint">Market price to customer</small>
                             </div>
+                        </div>
+                        
+                        <div class="profit-preview" id="profit-preview">
+                            <span>Profit Margin: <strong id="profit-margin">0%</strong></span>
                         </div>
                     </div>
                     
@@ -560,31 +609,50 @@
                             />
                         </div>
                         
+                        <div class="form-group">
+                            <label for="edit-unit">Unit *</label>
+                            <select id="edit-unit" name="unit" class="form-select" value={formData.unit} required aria-required="true">
+                                <option value="" disabled>Select unit</option>
+                                {#each unitOptions as option (option.value)}
+                                    <option value={option.value}>{option.label}</option>
+                                {/each}
+                            </select>
+                        </div>
+                        
                         <div class="form-row">
                             <div class="form-group">
-                                <label for="edit-price">Price (SGD) *</label>
+                                <label for="edit-supplierPrice">Supplier Price (SGD) *</label>
                                 <input
                                     type="number"
-                                    id="edit-price"
-                                    name="price"
+                                    id="edit-supplierPrice"
+                                    name="supplierPrice"
                                     class="form-input"
                                     min="0"
                                     step="0.01"
-                                    value={formData.price}
+                                    value={formData.supplierPrice}
                                     required
                                     aria-required="true"
                                 />
                             </div>
                             
                             <div class="form-group">
-                                <label for="edit-unit">Unit *</label>
-                                <select id="edit-unit" name="unit" class="form-select" value={formData.unit} required aria-required="true">
-                                    <option value="" disabled>Select unit</option>
-                                    {#each unitOptions as option (option.value)}
-                                        <option value={option.value}>{option.label}</option>
-                                    {/each}
-                                </select>
+                                <label for="edit-sellingPrice">Selling Price (SGD) *</label>
+                                <input
+                                    type="number"
+                                    id="edit-sellingPrice"
+                                    name="sellingPrice"
+                                    class="form-input"
+                                    min="0"
+                                    step="0.01"
+                                    value={formData.sellingPrice}
+                                    required
+                                    aria-required="true"
+                                />
                             </div>
+                        </div>
+                        
+                        <div class="profit-preview" id="edit-profit-preview">
+                            <span>Profit Margin: <strong id="edit-profit-margin">0%</strong></span>
                         </div>
                     </div>
                     
@@ -666,14 +734,12 @@
 </div>
 
 <style>
-    /* Main container */
     .products-page {
         padding: 20px;
         max-width: 1200px;
         margin: 0 auto;
     }
 
-    /* Header */
     .page-header {
         display: flex;
         justify-content: space-between;
@@ -696,50 +762,6 @@
         color: #718096;
     }
 
-    .header-actions {
-        display: flex;
-        gap: 12px;
-    }
-
-    /* Messages */
-    .message {
-        display: flex;
-        align-items: center;
-        gap: 12px;
-        padding: 16px 20px;
-        border-radius: 16px;
-        margin-bottom: 24px;
-        animation: slideIn 0.3s ease;
-    }
-
-    .message.error {
-        background: #FEF2F2;
-        border: 1px solid #FECACA;
-        color: #DC2626;
-    }
-
-    .message.success {
-        background: #F0FDF4;
-        border: 1px solid #DCFCE7;
-        color: #16A34A;
-    }
-
-    .message-icon {
-        font-size: 1.2rem;
-    }
-
-    @keyframes slideIn {
-        from {
-            opacity: 0;
-            transform: translateY(-10px);
-        }
-        to {
-            opacity: 1;
-            transform: translateY(0);
-        }
-    }
-
-    /* Buttons */
     .btn {
         display: inline-flex;
         align-items: center;
@@ -753,7 +775,6 @@
         transition: all 0.2s;
         border: none;
         min-height: 44px;
-        touch-action: manipulation;
     }
 
     .btn-primary {
@@ -809,7 +830,39 @@
         to { transform: rotate(360deg); }
     }
 
-    /* Search Bar */
+    .message {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 16px 20px;
+        border-radius: 16px;
+        margin-bottom: 24px;
+        animation: slideIn 0.3s ease;
+    }
+
+    .message.error {
+        background: #FEF2F2;
+        border: 1px solid #FECACA;
+        color: #DC2626;
+    }
+
+    .message.success {
+        background: #F0FDF4;
+        border: 1px solid #DCFCE7;
+        color: #16A34A;
+    }
+
+    @keyframes slideIn {
+        from {
+            opacity: 0;
+            transform: translateY(-10px);
+        }
+        to {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    }
+
     .search-bar {
         margin-bottom: 24px;
     }
@@ -865,10 +918,10 @@
         background: #F7FAFC;
     }
 
-    /* Table Styles */
     .table-container {
         background: white;
         border-radius: 24px;
+        padding: 4px;
         box-shadow: 0 2px 4px rgba(0,0,0,0.02);
         border: 1px solid #E2E8F0;
         overflow-x: auto;
@@ -878,7 +931,7 @@
     .products-table {
         width: 100%;
         border-collapse: collapse;
-        min-width: 600px;
+        min-width: 700px;
     }
 
     .products-table th {
@@ -901,7 +954,6 @@
         background: #F7FAFC;
     }
 
-    /* Product Info */
     .product-info {
         display: flex;
         align-items: center;
@@ -938,7 +990,6 @@
         font-weight: 500;
     }
 
-    /* Unit Badge */
     .unit-badge {
         display: inline-block;
         padding: 4px 12px;
@@ -949,13 +1000,16 @@
         font-weight: 500;
     }
 
-    /* Price */
-    .price {
+    .supplier-price {
+        color: #64748b;
+        font-weight: 500;
+    }
+
+    .selling-price {
         font-weight: 600;
         color: #FF9800;
     }
 
-    /* Action Buttons */
     .actions {
         display: flex;
         gap: 8px;
@@ -982,7 +1036,6 @@
         background: #FEE2E2;
     }
 
-    /* Mobile Cards */
     .products-grid {
         display: grid;
         grid-template-columns: 1fr;
@@ -1034,7 +1087,7 @@
         font-weight: 500;
     }
 
-    .detail-row .value.price {
+    .detail-row .value.selling-price {
         color: #FF9800;
         font-weight: 600;
     }
@@ -1075,7 +1128,6 @@
         background: #FEE2E2;
     }
 
-    /* Empty State */
     .empty-state {
         text-align: center;
         padding: 48px !important;
@@ -1119,7 +1171,6 @@
         margin: 0;
     }
 
-    /* Pagination */
     .pagination {
         display: flex;
         align-items: center;
@@ -1177,7 +1228,6 @@
         background: #F7FAFC;
     }
 
-    /* Modal */
     .modal-overlay {
         position: fixed;
         top: 0;
@@ -1197,7 +1247,7 @@
         background: white;
         border-radius: 24px;
         width: 100%;
-        max-width: 500px;
+        max-width: 550px;
         max-height: 90vh;
         overflow-y: auto;
         animation: slideUp 0.3s ease;
@@ -1254,7 +1304,6 @@
         border-top: 1px solid #E2E8F0;
     }
 
-    /* Form Styles */
     .form-group {
         margin-bottom: 20px;
     }
@@ -1292,7 +1341,28 @@
         gap: 16px;
     }
 
-    /* Delete Modal */
+    .input-hint {
+        display: block;
+        font-size: 11px;
+        color: #94a3b8;
+        margin-top: 4px;
+    }
+
+    .profit-preview {
+        margin-top: 20px;
+        padding: 12px;
+        background: #f8fafc;
+        border-radius: 12px;
+        text-align: center;
+        font-size: 14px;
+        color: #1e293b;
+    }
+
+    .profit-preview strong {
+        color: #4CAF50;
+        font-weight: 600;
+    }
+
     .delete-icon {
         text-align: center;
         margin-bottom: 20px;
@@ -1309,7 +1379,6 @@
         color: #EF4444;
     }
 
-    /* Responsive Utilities */
     .desktop-only {
         display: block;
     }
@@ -1318,13 +1387,25 @@
         display: none;
     }
 
-    @media (max-width: 768px) {
-        .desktop-only {
-            display: none;
-        }
+    @keyframes fadeIn {
+        from { opacity: 0; }
+        to { opacity: 1; }
+    }
 
-        .mobile-only {
-            display: block;
+    @keyframes slideUp {
+        from {
+            transform: translateY(50px);
+            opacity: 0;
+        }
+        to {
+            transform: translateY(0);
+            opacity: 1;
+        }
+    }
+
+    @media (max-width: 768px) {
+        .products-page {
+            padding: 16px;
         }
 
         .page-header {
@@ -1353,11 +1434,19 @@
         .form-row {
             grid-template-columns: 1fr;
         }
+
+        .desktop-only {
+            display: none;
+        }
+
+        .mobile-only {
+            display: block;
+        }
     }
 
     @media (max-width: 480px) {
         .products-page {
-            padding: 16px;
+            padding: 12px;
         }
 
         .page-header h1 {
@@ -1373,24 +1462,6 @@
         }
     }
 
-    /* Animations */
-    @keyframes fadeIn {
-        from { opacity: 0; }
-        to { opacity: 1; }
-    }
-
-    @keyframes slideUp {
-        from {
-            transform: translateY(50px);
-            opacity: 0;
-        }
-        to {
-            transform: translateY(0);
-            opacity: 1;
-        }
-    }
-
-    /* Touch optimizations */
     button, 
     input,
     select,
