@@ -28,8 +28,11 @@
     let showAvatarDropdown = $state(false);
     let avatarDropdownRef = $state<HTMLDivElement>();
     
-    // Format currency
-    const formatCurrency = (amount: number) => {
+    // Format currency dengan aman
+    const formatCurrency = (amount: number | null | undefined): string => {
+        if (amount === null || amount === undefined || isNaN(amount)) {
+            return 'SGD $0.00';
+        }
         return `SGD $${amount.toFixed(2)}`;
     };
     
@@ -42,7 +45,7 @@
             cartItems.push({
                 productId: product.id,
                 name: product.name,
-                price: product.price,
+                price: product.sellingPrice,
                 quantity: quantity,
                 unit: product.unit
             });
@@ -59,10 +62,8 @@
         let addedCount = 0;
         
         data.purchaseHistory.forEach(historyItem => {
-            // Cari product yang sesuai dengan history item
             const product = data.products.find(p => p.name === historyItem.productName);
             if (product) {
-                // Gunakan quantity dari last order
                 const existing = cartItems.find(item => item.productId === product.id);
                 if (existing) {
                     existing.quantity += historyItem.quantity;
@@ -70,7 +71,7 @@
                     cartItems.push({
                         productId: product.id,
                         name: product.name,
-                        price: product.price,
+                        price: product.sellingPrice,
                         quantity: historyItem.quantity,
                         unit: product.unit
                     });
@@ -118,10 +119,7 @@
                 messageText = result.data?.message || 'Added successfully!';
                 messageType = 'success';
                 showMessage = true;
-                
-                // Refresh data
                 await invalidateAll();
-                
                 setTimeout(() => showMessage = false, 2000);
                 if (action === 'add') showAddModal = false;
             } else if (result.data?.error) {
@@ -139,18 +137,12 @@
             await update();
             
             if (result.type === 'success' && result.data?.success) {
-                // Clear cart
                 cartItems = [];
                 showCart = false;
-                
-                // Show success message
                 messageText = result.data?.message || 'Order placed successfully!';
                 messageType = 'success';
                 showMessage = true;
-                
-                // Refresh data
                 await invalidateAll();
-                
                 setTimeout(() => showMessage = false, 2000);
             } else if (result.data?.error) {
                 messageText = result.data.error;
@@ -179,7 +171,6 @@
                     showAvatarDropdown = false;
                 }
             };
-            
             document.addEventListener('click', handleClickOutside);
             return () => document.removeEventListener('click', handleClickOutside);
         }
@@ -259,12 +250,11 @@
             </div>
         {:else}
             <div class="receipt-list">
-                <!-- Receipt Header -->
+                <!-- Receipt Header - 3 kolom -->
                 <div class="receipt-header">
                     <span class="receipt-header-item">Item</span>
                     <span class="receipt-header-qty">Qty</span>
                     <span class="receipt-header-price">Price</span>
-                    <span class="receipt-header-total">Total</span>
                 </div>
                 
                 <!-- Receipt Items -->
@@ -277,20 +267,12 @@
                             </div>
                             <span class="receipt-qty">{item.quantity}</span>
                             <span class="receipt-price">{formatCurrency(item.productPrice)}</span>
-                            <span class="receipt-total">{formatCurrency(item.productPrice * item.quantity)}</span>
                         </div>
                     {/each}
                 </div>
                 
-                <!-- Receipt Footer with Total and Add All Button -->
+                <!-- Receipt Footer dengan Add All Button -->
                 <div class="receipt-footer">
-                    <div class="receipt-total-section">
-                        <span class="receipt-footer-label">Total Spent</span>
-                        <span class="receipt-footer-amount">
-                            {formatCurrency(data.purchaseHistory.reduce((sum, item) => sum + (item.productPrice * item.quantity), 0))}
-                        </span>
-                    </div>
-                    
                     <button class="add-all-btn" onclick={addAllHistoryToCart}>
                         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                             <circle cx="9" cy="21" r="1"/>
@@ -321,7 +303,7 @@
                             <span class="product-name">{product.name}</span>
                             <span class="product-unit">{product.unit}</span>
                         </div>
-                        <div class="product-price">{formatCurrency(product.price)}</div>
+                        <div class="product-price">{formatCurrency(product.sellingPrice)}</div>
                         <button 
                             class="add-to-cart-btn"
                             onclick={() => addToCart(product, 1)}
@@ -426,7 +408,6 @@
                             <span class="total-amount" aria-live="polite">{formatCurrency(cartTotal)}</span>
                         </div>
                         
-                        <!-- FORM UNTUK PLACE ORDER -->
                         <form method="POST" action="?/addMultipleToCart" use:enhance={handleCartSubmit}>
                             <input type="hidden" name="items" value={JSON.stringify(
                                 cartItems.map(item => ({
@@ -473,7 +454,7 @@
                     <input type="hidden" name="productId" value={selectedProduct?.id} />
                     
                     <div class="modal-field">
-                        <label for="quantity-input">Price: {formatCurrency(selectedProduct?.price)} / {selectedProduct?.unit}</label>
+                        <label for="quantity-input">Price: {formatCurrency(selectedProduct?.sellingPrice)} / {selectedProduct?.unit}</label>
                     </div>
                     <input
                         id="quantity-input"
@@ -485,7 +466,7 @@
                         required
                     />
                     <div class="modal-total" aria-live="polite">
-                        Total: {formatCurrency(selectedProduct?.price * addQuantity)}
+                        Total: {formatCurrency(selectedProduct?.sellingPrice * addQuantity)}
                     </div>
                     
                     <div class="modal-actions">
@@ -759,7 +740,7 @@
 
     .receipt-header {
         display: grid;
-        grid-template-columns: 2fr 0.8fr 1fr 1fr;
+        grid-template-columns: 2fr 0.8fr 1fr;
         padding: 12px 0;
         border-bottom: 2px solid #ecf0f1;
         margin-bottom: 8px;
@@ -774,7 +755,6 @@
     .receipt-header-item { grid-column: 1; }
     .receipt-header-qty { grid-column: 2; text-align: center; }
     .receipt-header-price { grid-column: 3; text-align: right; }
-    .receipt-header-total { grid-column: 4; text-align: right; }
 
     .receipt-items {
         display: flex;
@@ -786,7 +766,7 @@
 
     .receipt-row {
         display: grid;
-        grid-template-columns: 2fr 0.8fr 1fr 1fr;
+        grid-template-columns: 2fr 0.8fr 1fr;
         align-items: center;
         padding: 10px 0;
         border-bottom: 1px solid #ecf0f1;
@@ -829,15 +809,9 @@
 
     .receipt-price {
         text-align: right;
-        color: #7f8c8d;
-        font-size: 13px;
-    }
-
-    .receipt-total {
-        text-align: right;
-        font-weight: 600;
         color: #27ae60;
-        font-size: 14px;
+        font-weight: 600;
+        font-size: 13px;
     }
 
     .receipt-footer {
@@ -845,29 +819,8 @@
         padding-top: 16px;
         border-top: 2px solid #ecf0f1;
         display: flex;
-        justify-content: space-between;
-        align-items: center;
-        gap: 16px;
+        justify-content: flex-end;
         width: 100%;
-    }
-
-    .receipt-total-section {
-        display: flex;
-        flex-direction: column;
-    }
-
-    .receipt-footer-label {
-        font-weight: 600;
-        color: #2d3436;
-        font-size: 12px;
-        text-transform: uppercase;
-        letter-spacing: 0.5px;
-    }
-
-    .receipt-footer-amount {
-        font-size: 20px;
-        font-weight: 700;
-        color: #27ae60;
     }
 
     .add-all-btn {
@@ -1336,38 +1289,28 @@
         transform: scale(1.02);
     }
 
-    /* Responsive - Tetap besar di mobile */
+    /* Responsive */
     @media (max-width: 600px) {
         .products-grid {
             gap: 12px;
         }
-        
         .product-card {
             padding: 14px;
         }
-        
         .product-name {
             font-size: 16px;
         }
-        
         .product-unit {
             font-size: 13px;
             padding: 3px 8px;
         }
-        
         .product-price {
             font-size: 20px;
             margin-bottom: 14px;
         }
-        
         .add-to-cart-btn {
             padding: 12px 10px;
             font-size: 15px;
-        }
-        
-        .add-to-cart-btn svg {
-            width: 16px;
-            height: 16px;
         }
     }
 
@@ -1375,67 +1318,53 @@
         .products-grid {
             gap: 10px;
         }
-        
         .product-card {
             padding: 12px;
         }
-        
         .product-name {
             font-size: 15px;
         }
-        
         .product-unit {
             font-size: 12px;
             padding: 3px 6px;
         }
-        
         .product-price {
             font-size: 18px;
             margin-bottom: 12px;
         }
-        
         .add-to-cart-btn {
             padding: 10px 8px;
             font-size: 14px;
         }
-
         .receipt-footer {
             flex-direction: column;
             align-items: stretch;
         }
-        
         .receipt-total-section {
             align-items: center;
             margin-bottom: 12px;
         }
-        
         .add-all-btn {
             justify-content: center;
         }
-        
         .receipt-header {
             font-size: 10px;
         }
-        
         .receipt-item-name {
             font-size: 12px;
         }
-        
         .receipt-item-unit {
             font-size: 9px;
         }
-        
-        .receipt-qty, .receipt-price, .receipt-total {
+        .receipt-qty, .receipt-price {
             font-size: 12px;
         }
-
         .floating-cart-btn {
             width: 50px;
             height: 50px;
             bottom: 15px;
             right: 15px;
         }
-
         .floating-cart-btn svg {
             width: 24px;
             height: 24px;
@@ -1446,30 +1375,24 @@
         .products-grid {
             gap: 8px;
         }
-        
         .product-card {
             padding: 10px;
         }
-        
         .product-name {
             font-size: 14px;
         }
-        
         .product-unit {
             font-size: 11px;
             padding: 2px 6px;
         }
-        
         .product-price {
             font-size: 16px;
             margin-bottom: 10px;
         }
-        
         .add-to-cart-btn {
             padding: 8px 6px;
             font-size: 13px;
         }
-        
         .cart-sidebar {
             max-width: 100%;
         }
@@ -1479,30 +1402,24 @@
         .products-grid {
             gap: 6px;
         }
-        
         .product-card {
             padding: 8px;
         }
-        
         .product-name {
             font-size: 13px;
         }
-        
         .product-unit {
             font-size: 10px;
             padding: 2px 4px;
         }
-        
         .product-price {
             font-size: 15px;
             margin-bottom: 8px;
         }
-        
         .add-to-cart-btn {
             padding: 6px 4px;
             font-size: 12px;
         }
-        
         .add-to-cart-btn svg {
             width: 14px;
             height: 14px;

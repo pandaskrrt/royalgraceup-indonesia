@@ -20,7 +20,7 @@ export const load: PageServerLoad = async ({ locals }) => {
                         select: {
                             id: true,
                             name: true,
-                            price: true,
+                            sellingPrice: true,
                             unit: true
                         }
                     }
@@ -28,7 +28,7 @@ export const load: PageServerLoad = async ({ locals }) => {
                 orderBy: {
                     lastOrdered: 'desc'
                 },
-                take: 10 // Ambil 10 history terakhir
+                take: 10
             },
             customerOrders: {
                 include: {
@@ -56,7 +56,7 @@ export const load: PageServerLoad = async ({ locals }) => {
         select: {
             id: true,
             name: true,
-            price: true,
+            sellingPrice: true,
             unit: true
         },
         orderBy: {
@@ -64,14 +64,14 @@ export const load: PageServerLoad = async ({ locals }) => {
         }
     });
 
-    // Format purchase history - ini adalah LAST ORDER (riwayat terakhir)
+    // Format purchase history
     const purchaseHistory = customer?.purchaseHistory.map(h => ({
         id: h.id,
         productId: h.product.id,
         productName: h.product.name,
-        productPrice: h.product.price,
+        productPrice: h.product.sellingPrice,
         productUnit: h.product.unit,
-        quantity: h.totalOrders, // Ini adalah quantity terakhir yang dibeli
+        quantity: h.totalOrders,
         lastOrdered: h.lastOrdered
     })) || [];
 
@@ -82,7 +82,7 @@ export const load: PageServerLoad = async ({ locals }) => {
             username: customer?.username,
             email: customer?.username
         },
-        purchaseHistory, // INI LAST ORDER - RIWAYAT TERAKHIR
+        purchaseHistory,
         orders: customer?.customerOrders || [],
         products,
         stats: {
@@ -94,7 +94,6 @@ export const load: PageServerLoad = async ({ locals }) => {
 };
 
 export const actions: Actions = {
-    // Add new product - UPDATE last order (bukan menambah)
     addNewProduct: async ({ request, locals }) => {
         const session = locals.session;
         if (!session || session.role !== 'CUSTOMER') {
@@ -113,7 +112,6 @@ export const actions: Actions = {
             const productIdNum = parseInt(productId);
             const quantityNum = parseInt(quantity);
 
-            // Get product details
             const product = await db.product.findUnique({
                 where: { id: productIdNum }
             });
@@ -122,7 +120,6 @@ export const actions: Actions = {
                 return fail(404, { error: 'Product not found' });
             }
 
-            // Generate order number
             const date = new Date();
             const year = date.getFullYear();
             const month = String(date.getMonth() + 1).padStart(2, '0');
@@ -130,26 +127,23 @@ export const actions: Actions = {
             const random = Math.floor(Math.random() * 1000).toString().padStart(3, '0');
             const orderNumber = `ORD/${year}${month}${day}/${random}`;
 
-            // Create order
             await db.order.create({
                 data: {
                     orderNumber,
                     customerId: session.id,
-                    totalAmount: product.price * quantityNum,
+                    totalAmount: product.sellingPrice * quantityNum,
                     status: 'PENDING',
                     items: {
                         create: {
                             productId: productIdNum,
                             quantity: quantityNum,
-                            price: product.price,
-                            subtotal: product.price * quantityNum
+                            price: product.sellingPrice,
+                            subtotal: product.sellingPrice * quantityNum
                         }
                     }
                 }
             });
 
-            // UPDATE last order - BUKAN MENAMBAH
-            // Cek apakah produk sudah pernah dibeli
             const existingHistory = await db.customerHistory.findUnique({
                 where: {
                     customerId_productId: {
@@ -160,24 +154,22 @@ export const actions: Actions = {
             });
 
             if (existingHistory) {
-                // UPDATE data yang ada dengan quantity BARU (bukan ditambah)
                 await db.customerHistory.update({
                     where: { id: existingHistory.id },
                     data: {
                         lastOrdered: new Date(),
-                        totalOrders: quantityNum, // INI DIGANTI, BUKAN DITAMBAH!
-                        lastPrice: product.price
+                        totalOrders: quantityNum,
+                        lastPrice: product.sellingPrice
                     }
                 });
             } else {
-                // CREATE baru jika belum pernah
                 await db.customerHistory.create({
                     data: {
                         customerId: session.id,
                         productId: productIdNum,
                         lastOrdered: new Date(),
                         totalOrders: quantityNum,
-                        lastPrice: product.price
+                        lastPrice: product.sellingPrice
                     }
                 });
             }
@@ -193,7 +185,6 @@ export const actions: Actions = {
         }
     },
 
-    // Add to existing order - UPDATE last order dengan quantity baru
     addToOrder: async ({ request, locals }) => {
         const session = locals.session;
         if (!session || session.role !== 'CUSTOMER') {
@@ -220,7 +211,6 @@ export const actions: Actions = {
 
             const addQty = parseInt(addQuantity);
             
-            // Generate order number
             const date = new Date();
             const year = date.getFullYear();
             const month = String(date.getMonth() + 1).padStart(2, '0');
@@ -228,31 +218,29 @@ export const actions: Actions = {
             const random = Math.floor(Math.random() * 1000).toString().padStart(3, '0');
             const orderNumber = `ORD/${year}${month}${day}/${random}`;
 
-            // Create new order
             await db.order.create({
                 data: {
                     orderNumber,
                     customerId: session.id,
-                    totalAmount: history.product.price * addQty,
+                    totalAmount: history.product.sellingPrice * addQty,
                     status: 'PENDING',
                     items: {
                         create: {
                             productId: history.product.id,
                             quantity: addQty,
-                            price: history.product.price,
-                            subtotal: history.product.price * addQty
+                            price: history.product.sellingPrice,
+                            subtotal: history.product.sellingPrice * addQty
                         }
                     }
                 }
             });
 
-            // UPDATE history dengan quantity BARU (bukan ditambah)
             await db.customerHistory.update({
                 where: { id: history.id },
                 data: {
                     lastOrdered: new Date(),
-                    totalOrders: addQty, // INI DIGANTI, BUKAN DITAMBAH!
-                    lastPrice: history.product.price
+                    totalOrders: addQty,
+                    lastPrice: history.product.sellingPrice
                 }
             });
 
@@ -267,7 +255,6 @@ export const actions: Actions = {
         }
     },
 
-    // Add multiple items - UPDATE each product's last order
     addMultipleToCart: async ({ request, locals }) => {
         const session = locals.session;
         if (!session || session.role !== 'CUSTOMER') {
@@ -284,7 +271,6 @@ export const actions: Actions = {
         try {
             const items = JSON.parse(itemsJson);
             
-            // Generate order number
             const date = new Date();
             const year = date.getFullYear();
             const month = String(date.getMonth() + 1).padStart(2, '0');
@@ -295,24 +281,22 @@ export const actions: Actions = {
             let totalAmount = 0;
             const orderItems = [];
 
-            // Process each item
             for (const item of items) {
                 const product = await db.product.findUnique({
                     where: { id: item.productId }
                 });
 
                 if (product) {
-                    const subtotal = product.price * item.quantity;
+                    const subtotal = product.sellingPrice * item.quantity;
                     totalAmount += subtotal;
 
                     orderItems.push({
                         productId: item.productId,
                         quantity: item.quantity,
-                        price: product.price,
+                        price: product.sellingPrice,
                         subtotal
                     });
 
-                    // UPDATE last order untuk setiap produk - BUKAN MENAMBAH
                     const existingHistory = await db.customerHistory.findUnique({
                         where: {
                             customerId_productId: {
@@ -323,31 +307,28 @@ export const actions: Actions = {
                     });
 
                     if (existingHistory) {
-                        // UPDATE dengan quantity BARU
                         await db.customerHistory.update({
                             where: { id: existingHistory.id },
                             data: {
                                 lastOrdered: new Date(),
-                                totalOrders: item.quantity, // DIGANTI, BUKAN DITAMBAH!
-                                lastPrice: product.price
+                                totalOrders: item.quantity,
+                                lastPrice: product.sellingPrice
                             }
                         });
                     } else {
-                        // CREATE baru
                         await db.customerHistory.create({
                             data: {
                                 customerId: session.id,
                                 productId: item.productId,
                                 lastOrdered: new Date(),
                                 totalOrders: item.quantity,
-                                lastPrice: product.price
+                                lastPrice: product.sellingPrice
                             }
                         });
                     }
                 }
             }
 
-            // Create the order
             await db.order.create({
                 data: {
                     orderNumber,
