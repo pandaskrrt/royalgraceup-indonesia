@@ -64,7 +64,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
         }
     });
 
-    // Ambil orders dengan filter
+    // Ambil orders dengan filter - GUNAKAN supplierPrice
     const orders = await db.order.findMany({
         where: {
             ...statusFilterCondition,
@@ -84,7 +84,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
                         select: {
                             id: true,
                             name: true,
-                            price: true,
+                            supplierPrice: true,  // Ganti price dengan supplierPrice
                             unit: true
                         }
                     }
@@ -110,7 +110,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
         items: order.items.map(item => ({
             id: item.id,
             productName: item.product.name,
-            productPrice: item.product.price,
+            productPrice: item.product.supplierPrice,  // Ganti dengan supplierPrice
             productUnit: item.product.unit,
             quantity: item.quantity,
             subtotal: item.subtotal

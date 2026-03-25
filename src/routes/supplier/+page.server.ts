@@ -1,7 +1,13 @@
 import type { PageServerLoad } from './$types';
 import { db } from '$lib/server/db';
+import { redirect } from '@sveltejs/kit';
 
-export const load: PageServerLoad = async () => {
+export const load: PageServerLoad = async ({ locals }) => {
+    const session = locals.session;
+    if (!session || session.role !== 'SUPPLIER') {
+        throw redirect(302, '/login');
+    }
+
     // Ambil semua order yang statusnya PENDING (butuh konfirmasi supplier)
     const pendingOrders = await db.order.findMany({
         where: {
@@ -19,7 +25,7 @@ export const load: PageServerLoad = async () => {
                     product: {
                         select: {
                             name: true,
-                            price: true,
+                            supplierPrice: true,
                             unit: true
                         }
                     }
@@ -31,7 +37,7 @@ export const load: PageServerLoad = async () => {
         }
     });
 
-    // Ambil semua order (untuk history/statistik)
+    // Ambil semua order untuk recent orders
     const allOrders = await db.order.findMany({
         include: {
             customer: {
@@ -39,12 +45,22 @@ export const load: PageServerLoad = async () => {
                     name: true,
                     phoneNumber: true
                 }
+            },
+            items: {
+                include: {
+                    product: {
+                        select: {
+                            name: true,
+                            unit: true
+                        }
+                    }
+                }
             }
         },
         orderBy: {
             createdAt: 'desc'
         },
-        take: 10 // 10 order terbaru
+        take: 10
     });
 
     // Statistik

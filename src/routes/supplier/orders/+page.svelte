@@ -6,6 +6,7 @@
     
     // Format currency to SGD
     const formatCurrency = (amount: number) => {
+        if (!amount && amount !== 0) return 'SGD $0.00';
         return new Intl.NumberFormat('en-SG', {
             style: 'currency',
             currency: 'SGD',
@@ -41,6 +42,10 @@
         goto(`/supplier/orders/${orderId}`);
     };
 </script>
+
+<svelte:head>
+    <title>Supplier Orders</title>
+</svelte:head>
 
 <div class="orders-page">
     <!-- Header dengan Info Hari Ini -->
@@ -106,12 +111,13 @@
                             <span class="customer-name">{order.customer.name}</span>
                         </div>
 
+                        <!-- Items Preview - Tampilkan supplier price -->
                         <div class="order-items-preview">
                             {#each order.items.slice(0, 2) as item}
                                 <div class="preview-item">
                                     <span>{item.product.name}</span>
                                     <span>{item.quantity} {item.product.unit}</span>
-                                    <span class="preview-price">{formatCurrency(item.product.price)}</span>
+                                    <span class="preview-price">{formatCurrency(item.product.supplierPrice)}</span>
                                 </div>
                             {/each}
                             {#if order.items.length > 2}

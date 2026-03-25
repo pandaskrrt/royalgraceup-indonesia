@@ -10,11 +10,8 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 
     const orderId = parseInt(params.id);
 
-    // Ambil detail order
     const order = await db.order.findUnique({
-        where: {
-            id: orderId
-        },
+        where: { id: orderId },
         include: {
             customer: {
                 select: {
@@ -28,7 +25,7 @@ export const load: PageServerLoad = async ({ params, locals }) => {
                         select: {
                             id: true,
                             name: true,
-                            price: true,
+                            supplierPrice: true,
                             unit: true
                         }
                     }
@@ -41,9 +38,7 @@ export const load: PageServerLoad = async ({ params, locals }) => {
         throw redirect(302, '/supplier/orders');
     }
 
-    return {
-        order
-    };
+    return { order };
 };
 
 export const actions: Actions = {
@@ -56,28 +51,23 @@ export const actions: Actions = {
         const orderId = parseInt(params.id);
 
         try {
-            // Update order status ke SUPPLIER_CONFIRMED (sesuai schema)
             await db.order.update({
                 where: { id: orderId },
                 data: { 
-                    status: 'SUPPLIER_CONFIRMED' // Dari PENDING ke SUPPLIER_CONFIRMED
+                    status: 'SUPPLIER_CONFIRMED'
                 }
             });
 
-            // Catat action (opsional)
             await db.adminAction.create({
                 data: {
                     actionType: 'SUPPLIER_CONFIRM',
-                    description: `Order dikonfirmasi oleh supplier`,
+                    description: `Order confirmed by supplier`,
                     adminId: session.id,
                     orderId: orderId
                 }
             });
 
-            return { 
-                success: true, 
-                message: 'Order confirmed successfully!' 
-            };
+            return { success: true, message: 'Order confirmed successfully!' };
         } catch (error) {
             console.error('Error confirming order:', error);
             return fail(500, { error: 'Failed to confirm order' });

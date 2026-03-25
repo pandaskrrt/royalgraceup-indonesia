@@ -38,7 +38,7 @@ export const load: PageServerLoad = async ({ locals }) => {
                         select: {
                             id: true,
                             name: true,
-                            price: true,
+                            supplierPrice: true,  // Ganti price dengan supplierPrice
                             unit: true
                         }
                     }

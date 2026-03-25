@@ -2,29 +2,13 @@
     import type { PageProps } from './$types';
     import { enhance } from '$app/forms';
     import { goto } from '$app/navigation';
-
+    
     let { data, form }: PageProps = $props();
     let isLoading = $state(false);
     
-    // Helper function untuk status label
-    function getStatusLabel(status: string) {
-        const labels: Record<string, string> = {
-            'PENDING': 'Pending',
-            'SUPPLIER_CONFIRMED': 'Supplier Confirmed',
-            'ADMIN_CONFIRMED': 'Admin Confirmed',
-            'INVOICE_CREATED': 'Invoice Created',
-            'INVOICE_SENT': 'Invoice Sent',
-            'PROCESSING': 'Processing',
-            'READY_FOR_SHIPPING': 'Ready to Ship',
-            'SHIPPED': 'Shipped',
-            'DELIVERED': 'Delivered',
-            'CANCELLED': 'Cancelled'
-        };
-        return labels[status] || status;
-    }
-    
-    // Format currency to SGD
+    // Format currency
     const formatCurrency = (amount: number) => {
+        if (!amount && amount !== 0) return 'SGD $0.00';
         return new Intl.NumberFormat('en-SG', {
             style: 'currency',
             currency: 'SGD',
@@ -55,120 +39,103 @@
             }
         };
     };
-    
-    // Pastikan data.order ada sebelum di-render
-    $effect(() => {
-        if (!data?.order) {
-            goto('/supplier/orders');
-        }
-    });
 </script>
 
 <svelte:head>
     <title>Order Details | Supplier</title>
 </svelte:head>
 
-{#if data?.order}
-    <div class="detail-page">
-        <!-- Header -->
-        <div class="header">
-            <button class="back-btn" onclick={() => goto('/supplier/orders')}>
-                ←
-            </button>
-            <h1>Order Details</h1>
-        </div>
+<div class="detail-page">
+    <!-- Header -->
+    <div class="header">
+        <button class="back-btn" onclick={() => goto('/supplier/orders')}>
+            ←
+        </button>
+        <h1>Order Details</h1>
+    </div>
 
-        <!-- Order Info Card -->
-        <div class="info-card">
-            <div class="order-number-badge">
-                <span class="label">Order Number</span>
-                <span class="number">{data.order.orderNumber}</span>
-            </div>
-            <div class="order-date">
-                <span class="label">Order Date</span>
-                <span class="date">{formatDate(data.order.createdAt)}</span>
-            </div>
-            <div class="status-badge status-{data.order.status.toLowerCase()}">
-                {getStatusLabel(data.order.status)}
-            </div>
+    <!-- Order Info -->
+    <div class="info-card">
+        <div class="order-number">
+            <span class="label">Order Number</span>
+            <span class="number">{data.order.orderNumber}</span>
         </div>
+        <div class="order-date">
+            <span class="label">Order Date</span>
+            <span class="date">{formatDate(data.order.createdAt)}</span>
+        </div>
+        <div class="status-badge status-{data.order.status.toLowerCase()}">
+            {data.order.status.replace('_', ' ')}
+        </div>
+    </div>
 
-        <!-- Customer Info -->
-        <div class="section">
-            <h2>Customer Information</h2>
-            <div class="customer-card">
-                <div class="customer-avatar">
-                    {data.order.customer?.name?.charAt(0).toUpperCase() || '?'}
-                </div>
-                <div class="customer-details">
-                    <span class="customer-name">{data.order.customer?.name || '-'}</span>
-                    <span class="customer-phone">{data.order.customer?.phoneNumber || '-'}</span>
-                </div>
+    <!-- Customer Info -->
+    <div class="section">
+        <h2>Customer Information</h2>
+        <div class="customer-card">
+            <div class="customer-avatar">
+                {data.order.customer?.name?.charAt(0).toUpperCase() || '?'}
+            </div>
+            <div class="customer-details">
+                <span class="customer-name">{data.order.customer?.name || '-'}</span>
+                <span class="customer-phone">{data.order.customer?.phoneNumber || '-'}</span>
             </div>
         </div>
+    </div>
 
-        <!-- Order Items -->
-        <div class="section">
-            <h2>Order Items</h2>
-            <div class="items-list">
-                {#each data.order.items as item}
-                    <div class="item-card">
-                        <div class="item-info">
-                            <span class="item-name">{item.product?.name || 'Unknown'}</span>
-                            <span class="item-unit">{item.product?.unit || '-'}</span>
-                        </div>
-                        <div class="item-details">
-                            <span class="item-qty">{item.quantity} ×</span>
-                            <span class="item-price">{formatCurrency(item.price)}</span>
-                            <span class="item-subtotal">{formatCurrency(item.subtotal)}</span>
-                        </div>
+    <!-- Order Items - Tampilkan supplier price -->
+    <div class="section">
+        <h2>Order Items</h2>
+        <div class="items-list">
+            {#each data.order.items as item}
+                <div class="item-card">
+                    <div class="item-header">
+                        <span class="item-name">{item.product?.name || 'Unknown'}</span>
+                        <span class="item-unit">{item.product?.unit || '-'}</span>
                     </div>
-                {/each}
-            </div>
-        </div>
-
-        <!-- Notes -->
-        {#if data.order.notes}
-            <div class="section">
-                <h2>Customer Notes</h2>
-                <div class="notes-card">
-                    <span class="notes-icon">📝</span>
-                    <span class="notes-text">{data.order.notes}</span>
+                    <div class="item-details">
+                        <span class="item-qty">{item.quantity} ×</span>
+                        <span class="item-price">{formatCurrency(item.product?.supplierPrice)}</span>
+                        <span class="item-subtotal">{formatCurrency(item.product?.supplierPrice * item.quantity)}</span>
+                    </div>
                 </div>
-            </div>
-        {/if}
+            {/each}
+        </div>
+    </div>
 
-        <!-- Total -->
-        <div class="total-card">
-            <div class="total-row">
-                <span>Total Amount</span>
-                <span class="total-amount">{formatCurrency(data.order.totalAmount)}</span>
+    <!-- Notes -->
+    {#if data.order.notes}
+        <div class="section">
+            <h2>Customer Notes</h2>
+            <div class="notes-card">
+                <span class="notes-icon">📝</span>
+                <span class="notes-text">{data.order.notes}</span>
             </div>
         </div>
+    {/if}
 
-        <!-- Confirm Button (only if PENDING) -->
-        {#if data.order.status === 'PENDING'}
-            <form method="POST" action="?/confirm" use:enhance={handleConfirm}>
-                <button 
-                    type="submit"
-                    class="confirm-btn"
-                    disabled={isLoading}
-                >
-                    {#if isLoading}
-                        <span class="spinner"></span>
-                        Processing...
-                    {:else}
-                        ✓ Confirm Order
-                    {/if}
-                </button>
-            </form>
-        {/if}
+    <!-- Total -->
+    <div class="total-card">
+        <div class="total-row">
+            <span>Total Amount</span>
+            <span class="total-amount">{formatCurrency(data.order.totalAmount)}</span>
+        </div>
     </div>
-{:else}
-    <div class="loading-state">
-        <p>Loading...</p>
-    </div>
-{/if}
+
+    <!-- Confirm Button -->
+    {#if data.order.status === 'PENDING'}
+        <form method="POST" action="?/confirm" use:enhance={handleConfirm}>
+            <button type="submit" class="confirm-btn" disabled={isLoading}>
+                {#if isLoading}
+                    <span class="spinner"></span>
+                    Processing...
+                {:else}
+                    ✓ Confirm Order
+                {/if}
+            </button>
+        </form>
+    {/if}
+</div>
 
 <style>
     .detail-page {
@@ -179,15 +146,6 @@
         padding-bottom: 30px;
     }
 
-    .loading-state {
-        display: flex;
-        justify-content: center;
-        align-items: center;
-        min-height: 100vh;
-        color: #64748b;
-    }
-
-    /* Header */
     .header {
         display: flex;
         align-items: center;
@@ -215,39 +173,31 @@
         color: #1e293b;
     }
 
-    /* Info Card */
     .info-card {
         background: white;
         border-radius: 20px;
         padding: 20px;
         margin-bottom: 20px;
         position: relative;
-        border: 1px solid #edf2f7;
+        border: 1px solid #e2e8f0;
     }
 
-    .order-number-badge {
+    .order-number {
         margin-bottom: 12px;
     }
 
-    .order-number-badge .label {
+    .order-number .label, .order-date .label {
         display: block;
         font-size: 0.7rem;
         color: #64748b;
         margin-bottom: 2px;
     }
 
-    .order-number-badge .number {
+    .order-number .number {
         font-size: 1.2rem;
         font-weight: 700;
         color: #4CAF50;
         letter-spacing: 0.5px;
-    }
-
-    .order-date .label {
-        font-size: 0.7rem;
-        color: #64748b;
-        display: block;
-        margin-bottom: 2px;
     }
 
     .order-date .date {
@@ -275,47 +225,6 @@
         color: #4CAF50;
     }
 
-    .status-admin_confirmed {
-        background: #e3f2fd;
-        color: #1976d2;
-    }
-
-    .status-invoice_created {
-        background: #f3e5f5;
-        color: #9c27b0;
-    }
-
-    .status-invoice_sent {
-        background: #e1f5fe;
-        color: #0288d1;
-    }
-
-    .status-processing {
-        background: #fff8e1;
-        color: #ffa000;
-    }
-
-    .status-ready_for_shipping {
-        background: #e0f2f1;
-        color: #00796b;
-    }
-
-    .status-shipped {
-        background: #e8eaf6;
-        color: #3f51b5;
-    }
-
-    .status-delivered {
-        background: #e8f5e8;
-        color: #2e7d32;
-    }
-
-    .status-cancelled {
-        background: #ffebee;
-        color: #c62828;
-    }
-
-    /* Section */
     .section {
         margin-bottom: 20px;
     }
@@ -329,7 +238,6 @@
         letter-spacing: 0.5px;
     }
 
-    /* Customer Card */
     .customer-card {
         background: white;
         border-radius: 16px;
@@ -337,13 +245,13 @@
         display: flex;
         align-items: center;
         gap: 16px;
-        border: 1px solid #edf2f7;
+        border: 1px solid #e2e8f0;
     }
 
     .customer-avatar {
         width: 50px;
         height: 50px;
-        background: linear-gradient(135deg, #4CAF50, #2E7D32);
+        background: linear-gradient(135deg, #FF9800, #F57C00);
         border-radius: 16px;
         display: flex;
         align-items: center;
@@ -371,7 +279,6 @@
         color: #64748b;
     }
 
-    /* Items List */
     .items-list {
         display: flex;
         flex-direction: column;
@@ -382,17 +289,17 @@
         background: white;
         border-radius: 16px;
         padding: 14px;
-        border: 1px solid #edf2f7;
+        border: 1px solid #e2e8f0;
     }
 
-    .item-info {
+    .item-header {
         display: flex;
         justify-content: space-between;
-        margin-bottom: 6px;
+        margin-bottom: 8px;
     }
 
     .item-name {
-        font-weight: 500;
+        font-weight: 600;
         color: #1e293b;
         font-size: 0.95rem;
     }
@@ -425,7 +332,6 @@
         color: #4CAF50;
     }
 
-    /* Notes Card */
     .notes-card {
         background: #fff8e7;
         border-radius: 16px;
@@ -446,13 +352,12 @@
         line-height: 1.4;
     }
 
-    /* Total Card */
     .total-card {
         background: white;
         border-radius: 20px;
         padding: 20px;
         margin-bottom: 20px;
-        border: 1px solid #edf2f7;
+        border: 1px solid #e2e8f0;
     }
 
     .total-row {
@@ -469,15 +374,14 @@
         color: #4CAF50;
     }
 
-    /* Confirm Button */
     .confirm-btn {
         width: 100%;
         background: linear-gradient(135deg, #4CAF50, #2E7D32);
         color: white;
         border: none;
-        padding: 18px;
+        padding: 16px;
         border-radius: 30px;
-        font-size: 1.1rem;
+        font-size: 1rem;
         font-weight: 600;
         display: flex;
         align-items: center;
@@ -508,5 +412,22 @@
 
     @keyframes spin {
         to { transform: rotate(360deg); }
+    }
+
+    @media (max-width: 480px) {
+        .item-header {
+            flex-direction: column;
+            gap: 4px;
+        }
+        
+        .item-details {
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+        
+        .confirm-btn {
+            padding: 14px;
+            font-size: 0.9rem;
+        }
     }
 </style>

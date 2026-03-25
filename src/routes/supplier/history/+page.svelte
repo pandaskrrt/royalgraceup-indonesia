@@ -13,6 +13,7 @@
     
     // Format currency to SGD
     const formatCurrency = (amount: number) => {
+        if (!amount && amount !== 0) return 'SGD $0.00';
         return new Intl.NumberFormat('en-SG', {
             style: 'currency',
             currency: 'SGD',
@@ -131,7 +132,7 @@
         </div>
     </div>
 
-    <!-- Filter Section yang Lebih Modern -->
+    <!-- Filter Section -->
     <div class="filter-card">
         <div class="filter-header">
             <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor">
@@ -283,13 +284,9 @@
         <div class="results-info">
             <span class="results-count">Showing <strong>{data.orders.length}</strong> of <strong>{data.stats.totalOrders}</strong> orders</span>
         </div>
-        <div class="results-display">
-            <span class="display-mode active">Grid View</span>
-            <span class="display-mode">List View</span>
-        </div>
     </div>
 
-    <!-- Orders Grid - 4 Kolom untuk Desktop -->
+    <!-- Orders Grid - 4 Kolom -->
     <div class="orders-grid">
         {#if data.orders.length === 0}
             <div class="empty-state">
@@ -338,6 +335,7 @@
                                 <div class="summary-item">
                                     <span class="summary-name">{item.productName.length > 12 ? item.productName.slice(0, 10) + '...' : item.productName}</span>
                                     <span class="summary-qty">{item.quantity}</span>
+                                    <span class="summary-price">{formatCurrency(item.productPrice)}</span>
                                 </div>
                             {/each}
                             {#if order.items.length > 2}
@@ -746,30 +744,6 @@
         font-weight: 600;
     }
 
-    .results-display {
-        display: flex;
-        gap: 8px;
-        background: white;
-        padding: 4px;
-        border-radius: 30px;
-        border: 1px solid #e2e8f0;
-    }
-
-    .display-mode {
-        padding: 6px 16px;
-        border-radius: 30px;
-        font-size: 0.85rem;
-        font-weight: 500;
-        color: #64748b;
-        cursor: pointer;
-        transition: all 0.2s;
-    }
-
-    .display-mode.active {
-        background: #4CAF50;
-        color: white;
-    }
-
     /* Orders Grid - 4 Kolom */
     .orders-grid {
         display: grid;
@@ -876,8 +850,9 @@
     .summary-item {
         display: flex;
         justify-content: space-between;
-        padding: 4px 0;
-        font-size: 0.8rem;
+        align-items: center;
+        padding: 6px 0;
+        font-size: 0.85rem;
         border-bottom: 1px dashed #e2e8f0;
     }
 
@@ -888,6 +863,7 @@
     .summary-name {
         color: #0f172a;
         font-weight: 500;
+        flex: 1;
     }
 
     .summary-qty {
@@ -897,6 +873,13 @@
         padding: 2px 8px;
         border-radius: 30px;
         font-size: 0.7rem;
+        margin: 0 8px;
+    }
+
+    .summary-price {
+        color: #64748b;
+        font-weight: 500;
+        font-size: 0.85rem;
     }
 
     .summary-more {
