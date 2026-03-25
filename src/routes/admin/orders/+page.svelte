@@ -7,7 +7,6 @@
     // State
     let searchQuery = $state('');
     let statusFilter = $state('ALL');
-    let dateFilter = $state('');
     let currentPage = $state(1);
     let itemsPerPage = $state(10);
     
@@ -76,35 +75,6 @@
         return labels[status] || status;
     };
     
-    // Filter orders
-    const filteredOrders = $derived(
-        data.orders.filter(order => {
-            // Search filter
-            const matchesSearch = 
-                order.orderNumber.toLowerCase().includes(searchQuery.toLowerCase()) ||
-                order.customer.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-                order.customer.phoneNumber.includes(searchQuery);
-            
-            // Status filter
-            const matchesStatus = statusFilter === 'ALL' || order.status === statusFilter;
-            
-            // Date filter
-            let matchesDate = true;
-            if (dateFilter) {
-                const orderDate = new Date(order.createdAt).toISOString().split('T')[0];
-                matchesDate = orderDate === dateFilter;
-            }
-            
-            return matchesSearch && matchesStatus && matchesDate;
-        })
-    );
-    
-    // Pagination
-    let totalPages = $derived(Math.ceil(filteredOrders.length / itemsPerPage));
-    let paginatedOrders = $derived(
-        filteredOrders.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage)
-    );
-    
     // Status options for filter
     const statusOptions = [
         { value: 'ALL', label: 'All Status' },
@@ -120,10 +90,45 @@
         { value: 'CANCELLED', label: 'Cancelled' }
     ];
     
+    // Filter orders
+    const filteredOrders = $derived(
+        data.orders.filter(order => {
+            const matchesSearch = 
+                order.orderNumber?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+                order.customer?.name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+                order.customer?.phoneNumber?.includes(searchQuery);
+            
+            const matchesStatus = statusFilter === 'ALL' || order.status === statusFilter;
+            
+            return matchesSearch && matchesStatus;
+        })
+    );
+    
+    // Pagination
+    let totalPages = $derived(Math.ceil(filteredOrders.length / itemsPerPage));
+    let paginatedOrders = $derived(
+        filteredOrders.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage)
+    );
+    
     // Reset to first page when filters change
     $effect(() => {
         currentPage = 1;
     });
+    
+    // Navigate to order detail
+    const viewOrderDetail = (orderId: number) => {
+        goto(`/admin/orders/${orderId}`);
+    };
+    
+    // Create invoice
+    const createInvoice = (orderId: number) => {
+        goto(`/admin/orders/${orderId}/invoice/create`);
+    };
+    
+    // Send invoice via WhatsApp
+    const sendInvoice = (orderId: number) => {
+        goto(`/admin/orders/${orderId}/invoice/send`);
+    };
 </script>
 
 <svelte:head>
@@ -133,10 +138,8 @@
 <div class="orders-page">
     <!-- Header -->
     <div class="page-header">
-        <div>
-            <h1>Orders</h1>
-            <p class="subtitle">Manage customer orders</p>
-        </div>
+        <h1>Orders Management</h1>
+        <p class="subtitle">Manage customer orders, create invoices, and track deliveries</p>
     </div>
 
     <!-- Stats Cards -->
@@ -157,19 +160,51 @@
             </div>
         </div>
         
-        <div class="stat-card confirmed">
+        <div class="stat-card supplier">
             <div class="stat-icon">✅</div>
             <div class="stat-content">
-                <span class="stat-label">Confirmed</span>
-                <span class="stat-value">{data.stats.confirmedOrders}</span>
+                <span class="stat-label">Supplier Confirmed</span>
+                <span class="stat-value">{data.stats.supplierConfirmed}</span>
             </div>
         </div>
         
-        <div class="stat-card revenue">
-            <div class="stat-icon">💰</div>
+        <div class="stat-card invoice">
+            <div class="stat-icon">📄</div>
             <div class="stat-content">
-                <span class="stat-label">Revenue (SGD)</span>
-                <span class="stat-value">{formatCurrency(data.stats.totalRevenue)}</span>
+                <span class="stat-label">Invoice Created</span>
+                <span class="stat-value">{data.stats.invoiceCreated}</span>
+            </div>
+        </div>
+        
+        <div class="stat-card sent">
+            <div class="stat-icon">📱</div>
+            <div class="stat-content">
+                <span class="stat-label">Invoice Sent</span>
+                <span class="stat-value">{data.stats.invoiceSent}</span>
+            </div>
+        </div>
+        
+        <div class="stat-card processing">
+            <div class="stat-icon">⚙️</div>
+            <div class="stat-content">
+                <span class="stat-label">Processing</span>
+                <span class="stat-value">{data.stats.processing}</span>
+            </div>
+        </div>
+        
+        <div class="stat-card delivered">
+            <div class="stat-icon">✅</div>
+            <div class="stat-content">
+                <span class="stat-label">Delivered</span>
+                <span class="stat-value">{data.stats.delivered}</span>
+            </div>
+        </div>
+        
+        <div class="stat-card cancelled">
+            <div class="stat-icon">❌</div>
+            <div class="stat-content">
+                <span class="stat-label">Cancelled</span>
+                <span class="stat-value">{data.stats.cancelled}</span>
             </div>
         </div>
     </div>
@@ -202,18 +237,6 @@
                     <option value={option.value}>{option.label}</option>
                 {/each}
             </select>
-
-            <input
-                type="date"
-                class="date-input"
-                bind:value={dateFilter}
-                placeholder="Filter by date"
-            />
-            {#if dateFilter}
-                <button class="clear-filter" onclick={() => dateFilter = ''} title="Clear date">
-                    ✕
-                </button>
-            {/if}
         </div>
     </div>
 
@@ -222,20 +245,20 @@
         Showing {paginatedOrders.length} of {filteredOrders.length} orders
     </div>
 
-    <!-- Orders Table (Desktop) -->
-    <div class="table-container desktop-only">
+    <!-- Orders Table -->
+    <div class="table-container">
         <table class="orders-table">
             <thead>
                 <tr>
                     <th>Order #</th>
                     <th>Customer</th>
                     <th>Items</th>
-                    <th>Total (SGD)</th>
+                    <th>Total</th>
                     <th>Status</th>
+                    <th>Invoice</th>
                     <th>Date</th>
                     <th>Actions</th>
-                </tr>
-            </thead>
+                </thead>
             <tbody>
                 {#each paginatedOrders as order (order.id)}
                     <tr>
@@ -244,13 +267,13 @@
                         </td>
                         <td>
                             <div class="customer-info">
-                                <span class="customer-name">{order.customer.name}</span>
-                                <span class="customer-phone">{order.customer.phoneNumber}</span>
+                                <span class="customer-name">{order.customer?.name || 'Unknown'}</span>
+                                <span class="customer-phone">{order.customer?.phoneNumber || '-'}</span>
                             </div>
                         </td>
                         <td class="items-cell">
                             <div class="items-preview">
-                                <span class="item-count">{order.itemCount} item{order.itemCount > 1 ? 's' : ''}</span>
+                                <span class="item-count">{order.itemCount} item{order.itemCount !== 1 ? 's' : ''}</span>
                                 <div class="items-tooltip">
                                     {#each order.items.slice(0, 3) as item}
                                         <div class="tooltip-item">
@@ -272,13 +295,25 @@
                                 {getStatusLabel(order.status)}
                             </span>
                         </td>
+                        <td>
+                            {#if order.invoiceNumber}
+                                <span class="invoice-badge">
+                                    {order.invoiceNumber}
+                                    {#if order.invoiceSent}
+                                        <span class="invoice-sent">✓</span>
+                                    {/if}
+                                </span>
+                            {:else}
+                                <span class="no-invoice">-</span>
+                            {/if}
+                        </td>
                         <td class="date-cell">
                             <span class="date">{formatDate(order.createdAt)}</span>
                         </td>
                         <td class="actions-cell">
                             <button 
                                 class="action-btn view"
-                                onclick={() => goto(`/admin/orders/${order.id}`)}
+                                onclick={() => viewOrderDetail(order.id)}
                                 title="View Details"
                             >
                                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -286,14 +321,28 @@
                                     <path d="M22 12c-2.667 4.667-6 7-10 7s-7.333-2.333-10-7c2.667-4.667 6-7 10-7s7.333 2.333 10 7z"/>
                                 </svg>
                             </button>
-                            {#if order.status === 'PENDING'}
+                            
+                            {#if order.status === 'SUPPLIER_CONFIRMED'}
                                 <button 
-                                    class="action-btn confirm"
-                                    onclick={() => goto(`/admin/orders/${order.id}/confirm`)}
-                                    title="Confirm Order"
+                                    class="action-btn invoice"
+                                    onclick={() => createInvoice(order.id)}
+                                    title="Create Invoice"
                                 >
                                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                                        <path d="M20 6L9 17l-5-5"/>
+                                        <path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8l-6-6z"/>
+                                        <path d="M14 2v6h6M16 13H8M16 17H8M10 9H8"/>
+                                    </svg>
+                                </button>
+                            {/if}
+                            
+                            {#if order.status === 'INVOICE_CREATED' && !order.invoiceSent}
+                                <button 
+                                    class="action-btn send"
+                                    onclick={() => sendInvoice(order.id)}
+                                    title="Send Invoice via WhatsApp"
+                                >
+                                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                        <path d="M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z"/>
                                     </svg>
                                 </button>
                             {/if}
@@ -301,7 +350,7 @@
                     </tr>
                 {:else}
                     <tr>
-                        <td colspan="7" class="empty-state">
+                        <td colspan="8" class="empty-state">
                             <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" opacity="0.5">
                                 <circle cx="12" cy="12" r="10"/>
                                 <path d="M12 6v6l4 2"/>
@@ -313,55 +362,6 @@
                 {/each}
             </tbody>
         </table>
-    </div>
-
-    <!-- Orders Cards (Mobile) -->
-    <div class="orders-grid mobile-only">
-        {#each paginatedOrders as order (order.id)}
-            <div class="order-card" onclick={() => goto(`/admin/orders/${order.id}`)}>
-                <div class="order-card-header">
-                    <div class="order-number">{order.orderNumber}</div>
-                    <span class="status-badge {getStatusStyle(order.status)}">
-                        {getStatusLabel(order.status)}
-                    </span>
-                </div>
-                
-                <div class="order-card-body">
-                    <div class="customer-row">
-                        <span class="label">Customer</span>
-                        <span class="value">{order.customer.name}</span>
-                    </div>
-                    <div class="phone-row">
-                        <span class="label">Phone</span>
-                        <span class="value">{order.customer.phoneNumber}</span>
-                    </div>
-                    <div class="items-row">
-                        <span class="label">Items</span>
-                        <span class="value">{order.itemCount} item{order.itemCount > 1 ? 's' : ''}</span>
-                    </div>
-                    <div class="total-row">
-                        <span class="label">Total (SGD)</span>
-                        <span class="value total">{formatCurrency(order.totalAmount)}</span>
-                    </div>
-                </div>
-                
-                <div class="order-card-footer">
-                    <span class="date">{formatDate(order.createdAt)}</span>
-                    <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
-                        <path d="M6 12L10 8L6 4" stroke="#4CAF50" stroke-width="1.5"/>
-                    </svg>
-                </div>
-            </div>
-        {:else}
-            <div class="empty-state-card">
-                <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
-                    <circle cx="12" cy="12" r="10"/>
-                    <path d="M12 6v6l4 2"/>
-                </svg>
-                <p>No orders found</p>
-                <span class="empty-sub">Try adjusting your filters</span>
-            </div>
-        {/each}
     </div>
 
     <!-- Pagination -->
@@ -428,34 +428,38 @@
     .stats-grid {
         display: grid;
         grid-template-columns: repeat(4, 1fr);
-        gap: 20px;
+        gap: 16px;
         margin-bottom: 24px;
     }
 
     .stat-card {
         background: white;
-        border-radius: 20px;
-        padding: 20px;
+        border-radius: 16px;
+        padding: 16px;
         display: flex;
         align-items: center;
-        gap: 16px;
+        gap: 12px;
         box-shadow: 0 2px 8px rgba(0,0,0,0.02);
         border: 1px solid #edf2f7;
     }
 
     .stat-card.total .stat-icon { background: #e3f2fd; color: #1976d2; }
     .stat-card.pending .stat-icon { background: #fff3e0; color: #f57c00; }
-    .stat-card.confirmed .stat-icon { background: #e8f5e9; color: #4CAF50; }
-    .stat-card.revenue .stat-icon { background: #f3e5f5; color: #7b1fa2; }
+    .stat-card.supplier .stat-icon { background: #e8f5e9; color: #4CAF50; }
+    .stat-card.invoice .stat-icon { background: #f3e5f5; color: #9c27b0; }
+    .stat-card.sent .stat-icon { background: #e1f5fe; color: #0288d1; }
+    .stat-card.processing .stat-icon { background: #fff8e1; color: #ffa000; }
+    .stat-card.delivered .stat-icon { background: #e8f5e8; color: #2e7d32; }
+    .stat-card.cancelled .stat-icon { background: #ffebee; color: #c62828; }
 
     .stat-icon {
-        width: 48px;
-        height: 48px;
-        border-radius: 16px;
+        width: 40px;
+        height: 40px;
+        border-radius: 12px;
         display: flex;
         align-items: center;
         justify-content: center;
-        font-size: 1.5rem;
+        font-size: 1.2rem;
     }
 
     .stat-content {
@@ -464,14 +468,14 @@
 
     .stat-label {
         display: block;
-        font-size: 0.8rem;
+        font-size: 0.7rem;
         color: #64748b;
-        margin-bottom: 4px;
+        margin-bottom: 2px;
     }
 
     .stat-value {
         display: block;
-        font-size: 1.4rem;
+        font-size: 1.2rem;
         font-weight: 700;
         color: #1e293b;
     }
@@ -500,10 +504,10 @@
 
     .search-input {
         width: 100%;
-        height: 48px;
-        padding: 0 16px 0 48px;
-        border: 2px solid #e2e8f0;
-        border-radius: 16px;
+        height: 44px;
+        padding: 0 16px 0 44px;
+        border: 1px solid #e2e8f0;
+        border-radius: 12px;
         font-size: 0.95rem;
         background: white;
     }
@@ -516,13 +520,13 @@
 
     .clear-search {
         position: absolute;
-        right: 12px;
+        right: 8px;
         top: 50%;
         transform: translateY(-50%);
         background: none;
         border: none;
-        width: 32px;
-        height: 32px;
+        width: 28px;
+        height: 28px;
         border-radius: 50%;
         display: flex;
         align-items: center;
@@ -538,43 +542,21 @@
         display: flex;
         gap: 8px;
         align-items: center;
-        position: relative;
     }
 
-    .filter-select, .date-input {
-        height: 48px;
-        padding: 0 16px;
-        border: 2px solid #e2e8f0;
-        border-radius: 16px;
+    .filter-select {
+        height: 44px;
+        padding: 0 12px;
+        border: 1px solid #e2e8f0;
+        border-radius: 12px;
         font-size: 0.95rem;
         background: white;
-        min-width: 150px;
+        min-width: 160px;
     }
 
-    .filter-select:focus, .date-input:focus {
+    .filter-select:focus {
         outline: none;
         border-color: #4CAF50;
-    }
-
-    .clear-filter {
-        position: absolute;
-        right: 8px;
-        top: 50%;
-        transform: translateY(-50%);
-        background: none;
-        border: none;
-        width: 24px;
-        height: 24px;
-        border-radius: 50%;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        cursor: pointer;
-        color: #64748b;
-    }
-
-    .clear-filter:hover {
-        background: #f1f5f9;
     }
 
     /* Results Info */
@@ -587,9 +569,9 @@
     /* Table */
     .table-container {
         background: white;
-        border-radius: 24px;
+        border-radius: 20px;
         padding: 4px;
-        box-shadow: 0 4px 20px rgba(0,0,0,0.02);
+        box-shadow: 0 4px 12px rgba(0,0,0,0.02);
         border: 1px solid #edf2f7;
         overflow-x: auto;
         margin-bottom: 24px;
@@ -603,7 +585,7 @@
 
     .orders-table th {
         text-align: left;
-        padding: 20px 16px;
+        padding: 16px;
         font-size: 0.8rem;
         font-weight: 600;
         color: #64748b;
@@ -617,6 +599,11 @@
         padding: 16px;
         border-bottom: 1px solid #f1f5f9;
         color: #1e293b;
+        font-size: 0.95rem;
+    }
+
+    .orders-table tr:last-child td {
+        border-bottom: none;
     }
 
     .order-number .number {
@@ -657,8 +644,8 @@
         left: 0;
         background: white;
         border: 1px solid #e2e8f0;
-        border-radius: 12px;
-        padding: 12px;
+        border-radius: 8px;
+        padding: 8px;
         box-shadow: 0 4px 12px rgba(0,0,0,0.1);
         display: none;
         min-width: 200px;
@@ -693,23 +680,17 @@
         color: #4CAF50;
     }
 
-    .date-cell .date {
-        font-size: 0.85rem;
-        color: #64748b;
-    }
-
-    /* Status Badges */
     .status-badge {
         display: inline-block;
-        padding: 4px 12px;
+        padding: 4px 10px;
         border-radius: 30px;
         font-size: 0.7rem;
         font-weight: 600;
     }
 
     .status-pending { background: #fff3e0; color: #f57c00; }
-    .status-supplier { background: #e3f2fd; color: #1976d2; }
-    .status-admin { background: #e8f5e9; color: #4CAF50; }
+    .status-supplier { background: #e8f5e9; color: #4CAF50; }
+    .status-admin { background: #e3f2fd; color: #1976d2; }
     .status-invoice { background: #f3e5f5; color: #9c27b0; }
     .status-sent { background: #e1f5fe; color: #0288d1; }
     .status-processing { background: #fff8e1; color: #ffa000; }
@@ -717,19 +698,44 @@
     .status-shipped { background: #e8eaf6; color: #3f51b5; }
     .status-delivered { background: #e8f5e8; color: #2e7d32; }
     .status-cancelled { background: #ffebee; color: #c62828; }
-    .status-default { background: #f1f5f9; color: #475569; }
+
+    .invoice-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        background: #f1f5f9;
+        padding: 2px 8px;
+        border-radius: 30px;
+        font-size: 0.7rem;
+        color: #475569;
+    }
+
+    .invoice-sent {
+        color: #4CAF50;
+        font-weight: 700;
+    }
+
+    .no-invoice {
+        color: #94a3b8;
+        font-size: 0.8rem;
+    }
+
+    .date-cell .date {
+        font-size: 0.8rem;
+        color: #64748b;
+    }
 
     /* Actions */
     .actions-cell {
         display: flex;
-        gap: 8px;
+        gap: 6px;
     }
 
     .action-btn {
-        width: 36px;
-        height: 36px;
+        width: 34px;
+        height: 34px;
         border: 1px solid #e2e8f0;
-        border-radius: 10px;
+        border-radius: 8px;
         background: white;
         color: #64748b;
         cursor: pointer;
@@ -745,77 +751,16 @@
         color: #1976d2;
     }
 
-    .action-btn.confirm:hover {
-        background: #e8f5e9;
-        border-color: #4CAF50;
-        color: #4CAF50;
+    .action-btn.invoice:hover {
+        background: #f3e5f5;
+        border-color: #9c27b0;
+        color: #9c27b0;
     }
 
-    /* Mobile Cards */
-    .orders-grid {
-        display: grid;
-        grid-template-columns: 1fr;
-        gap: 16px;
-        margin-bottom: 24px;
-    }
-
-    .order-card {
-        background: white;
-        border-radius: 20px;
-        padding: 16px;
-        border: 1px solid #edf2f7;
-        cursor: pointer;
-        transition: all 0.2s;
-    }
-
-    .order-card:active {
-        transform: scale(0.98);
-        background: #f8fafc;
-    }
-
-    .order-card-header {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        margin-bottom: 12px;
-        padding-bottom: 8px;
-        border-bottom: 1px solid #e2e8f0;
-    }
-
-    .order-number {
-        font-weight: 600;
-        color: #4CAF50;
-        font-size: 0.9rem;
-    }
-
-    .order-card-body {
-        margin-bottom: 12px;
-    }
-
-    .order-card-body > div {
-        display: flex;
-        justify-content: space-between;
-        padding: 4px 0;
-        font-size: 0.9rem;
-    }
-
-    .order-card-body .label {
-        color: #64748b;
-    }
-
-    .order-card-body .value.total {
-        font-weight: 700;
-        color: #4CAF50;
-    }
-
-    .order-card-footer {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        padding-top: 8px;
-        border-top: 1px solid #e2e8f0;
-        color: #94a3b8;
-        font-size: 0.8rem;
+    .action-btn.send:hover {
+        background: #e1f5fe;
+        border-color: #0288d1;
+        color: #0288d1;
     }
 
     /* Empty State */
@@ -833,19 +778,12 @@
         font-size: 1rem;
         color: #1e293b;
         margin-bottom: 4px;
+        font-weight: 500;
     }
 
     .empty-sub {
         font-size: 0.85rem;
         color: #94a3b8;
-    }
-
-    .empty-state-card {
-        text-align: center;
-        padding: 48px 24px;
-        background: white;
-        border-radius: 20px;
-        border: 2px dashed #e2e8f0;
     }
 
     /* Pagination */
@@ -858,10 +796,10 @@
     }
 
     .pagination-btn {
-        width: 44px;
-        height: 44px;
+        width: 40px;
+        height: 40px;
         border: 1px solid #e2e8f0;
-        border-radius: 12px;
+        border-radius: 8px;
         background: white;
         cursor: pointer;
         font-size: 1.2rem;
@@ -879,17 +817,17 @@
 
     .page-numbers {
         display: flex;
-        gap: 8px;
+        gap: 4px;
     }
 
     .page-number {
-        width: 40px;
-        height: 40px;
+        width: 36px;
+        height: 36px;
         border: 1px solid #e2e8f0;
-        border-radius: 10px;
+        border-radius: 6px;
         background: white;
         cursor: pointer;
-        font-size: 0.95rem;
+        font-size: 0.9rem;
     }
 
     .page-number.active {
@@ -910,29 +848,10 @@
     }
 
     @media (max-width: 768px) {
-        .desktop-only { display: none; }
-        .mobile-only { display: block; }
-
-        .orders-page { padding: 16px; }
-
         .filters-bar {
             flex-direction: column;
         }
 
-        .search-wrapper {
-            min-width: 100%;
-        }
-
-        .filter-group {
-            width: 100%;
-        }
-
-        .filter-select, .date-input {
-            flex: 1;
-        }
-    }
-
-    @media (max-width: 480px) {
         .stats-grid {
             grid-template-columns: 1fr;
         }

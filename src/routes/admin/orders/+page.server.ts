@@ -8,15 +8,14 @@ export const load: PageServerLoad = async ({ locals }) => {
         throw redirect(302, '/login');
     }
 
-    // Ambil semua orders dengan detail customer dan items
+    // Ambil semua orders dengan detail
     const orders = await db.order.findMany({
         include: {
             customer: {
                 select: {
                     id: true,
                     name: true,
-                    phoneNumber: true,
-                    username: true
+                    phoneNumber: true
                 }
             },
             items: {
@@ -25,26 +24,12 @@ export const load: PageServerLoad = async ({ locals }) => {
                         select: {
                             id: true,
                             name: true,
-                            price: true,
-                            unit: true
+                            sellingPrice: true,  // Ganti price dengan sellingPrice
+                            unit: true,
+                            supplierPrice: true  // Optional, untuk info tambahan
                         }
                     }
                 }
-            },
-            adminActions: {
-                select: {
-                    actionType: true,
-                    createdAt: true,
-                    admin: {
-                        select: {
-                            name: true
-                        }
-                    }
-                },
-                orderBy: {
-                    createdAt: 'desc'
-                },
-                take: 1
             }
         },
         orderBy: {
@@ -64,28 +49,44 @@ export const load: PageServerLoad = async ({ locals }) => {
         items: order.items.map(item => ({
             id: item.id,
             productName: item.product.name,
-            productPrice: item.product.price,
+            productPrice: item.product.sellingPrice,  // Ganti dengan sellingPrice
             productUnit: item.product.unit,
             quantity: item.quantity,
             subtotal: item.subtotal
         })),
-        lastAction: order.adminActions[0] || null,
-        itemCount: order.items.length
+        itemCount: order.items.length,
+        invoiceNumber: order.invoiceNumber,
+        invoiceSent: order.invoiceSent,
+        invoiceSentAt: order.invoiceSentAt
     }));
 
-    // Statistik
+    // Statistik berdasarkan status
     const totalOrders = orders.length;
     const pendingOrders = orders.filter(o => o.status === 'PENDING').length;
-    const confirmedOrders = orders.filter(o => o.status === 'SUPPLIER_CONFIRMED').length;
-    const totalRevenue = orders.reduce((sum, o) => sum + o.totalAmount, 0);
+    const supplierConfirmed = orders.filter(o => o.status === 'SUPPLIER_CONFIRMED').length;
+    const adminConfirmed = orders.filter(o => o.status === 'ADMIN_CONFIRMED').length;
+    const invoiceCreated = orders.filter(o => o.status === 'INVOICE_CREATED').length;
+    const invoiceSent = orders.filter(o => o.status === 'INVOICE_SENT').length;
+    const processing = orders.filter(o => o.status === 'PROCESSING').length;
+    const readyForShipping = orders.filter(o => o.status === 'READY_FOR_SHIPPING').length;
+    const shipped = orders.filter(o => o.status === 'SHIPPED').length;
+    const delivered = orders.filter(o => o.status === 'DELIVERED').length;
+    const cancelled = orders.filter(o => o.status === 'CANCELLED').length;
 
     return {
         orders: formattedOrders,
         stats: {
             totalOrders,
             pendingOrders,
-            confirmedOrders,
-            totalRevenue
+            supplierConfirmed,
+            adminConfirmed,
+            invoiceCreated,
+            invoiceSent,
+            processing,
+            readyForShipping,
+            shipped,
+            delivered,
+            cancelled
         }
     };
 };
