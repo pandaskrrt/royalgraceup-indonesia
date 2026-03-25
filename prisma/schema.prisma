@@ -26,7 +26,7 @@ enum OrderStatus {
 }
 
 model User {
-  id           Int      @id @default(autoincrement()) // AUTO INCREMENT
+  id           Int      @id @default(autoincrement())
   name         String
   phoneNumber  String   @unique
   username     String?  @unique
@@ -46,20 +46,30 @@ model User {
 }
 
 model Product {
-  id          Int      @id @default(autoincrement()) // AUTO INCREMENT
-  name        String
-  price       Float
-  unit        String
-  orderItems  OrderItem[]
-  histories   CustomerHistory[]
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  id             Int      @id @default(autoincrement())
+  name           String
+  description    String?
+  unit           String
+  supplierPrice  Float    // Price from supplier (cost price)
+  sellingPrice   Float    // Price to customer (market price)
+  stock          Int      @default(0)
+  minStock       Int?     // Minimum stock alert level
+  maxStock       Int?     // Maximum stock level
+  isAvailable    Boolean  @default(true)
+  
+  orderItems     OrderItem[]
+  histories      CustomerHistory[]
+  
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
 
+  @@index([isAvailable])
+  @@index([sellingPrice])
   @@map("products")
 }
 
 model Order {
-  id              Int        @id @default(autoincrement()) // AUTO INCREMENT
+  id              Int        @id @default(autoincrement())
   orderNumber     String     @unique
   status          OrderStatus @default(PENDING)
   totalAmount     Float
@@ -86,16 +96,14 @@ model Order {
 }
 
 model OrderItem {
-  id        Int   @id @default(autoincrement()) // AUTO INCREMENT
-
+  id        Int   @id @default(autoincrement())
   orderId   Int
   order     Order @relation(fields: [orderId], references: [id])
-
   productId Int
   product   Product @relation(fields: [productId], references: [id])
-
+  
   quantity  Int
-  price     Float
+  price     Float  // Selling price at time of order (snapshot)
   subtotal  Float
 
   @@unique([orderId, productId])
@@ -103,7 +111,7 @@ model OrderItem {
 }
 
 model AdminAction {
-  id          Int      @id @default(autoincrement()) // AUTO INCREMENT
+  id          Int      @id @default(autoincrement())
   actionType  String
   description String?
   metadata    Json?
@@ -123,7 +131,7 @@ model AdminAction {
 }
 
 model CustomerHistory {
-  id           Int      @id @default(autoincrement()) // AUTO INCREMENT
+  id           Int      @id @default(autoincrement())
   customerId   Int
   customer     User     @relation(fields: [customerId], references: [id])
   
