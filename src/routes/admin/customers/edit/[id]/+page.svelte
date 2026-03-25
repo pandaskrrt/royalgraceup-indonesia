@@ -12,6 +12,16 @@
     let username = $state(data.customer.username);
     let password = $state('');
     
+    // Format currency (opsional, untuk display)
+    const formatCurrency = (amount: number) => {
+        return new Intl.NumberFormat('en-SG', {
+            style: 'currency',
+            currency: 'SGD',
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2
+        }).format(amount);
+    };
+    
     // Handle form submit
     const handleSubmit = () => {
         isLoading = true;
@@ -27,6 +37,10 @@
         };
     };
 </script>
+
+<svelte:head>
+    <title>Edit Customer | Admin</title>
+</svelte:head>
 
 <div class="edit-page">
     <!-- Header -->

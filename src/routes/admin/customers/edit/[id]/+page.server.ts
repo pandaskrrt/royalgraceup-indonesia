@@ -9,7 +9,8 @@ export const load: PageServerLoad = async ({ params, locals }) => {
         throw redirect(302, '/login');
     }
 
-    const customerId = params.id;
+    // KONVERSI ID KE INTEGER!
+    const customerId = parseInt(params.id);
 
     // Ambil data customer
     const customer = await db.user.findUnique({
@@ -40,7 +41,8 @@ export const actions: Actions = {
             throw redirect(302, '/login');
         }
 
-        const customerId = params.id;
+        // KONVERSI ID KE INTEGER!
+        const customerId = parseInt(params.id);
         const formData = await request.formData();
 
         const name = formData.get('name') as string;
@@ -107,7 +109,7 @@ export const actions: Actions = {
                 });
             }
 
-            // Update customer
+            // Update customer dengan id INTEGER
             await db.user.update({
                 where: { id: customerId },
                 data: updateData

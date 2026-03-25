@@ -14,12 +14,11 @@
     // Auto-generate username dari nama (lowercase, tanpa spasi)
     $effect(() => {
         if (name && !form?.username) {
-            // Generate username dari nama: lower case, replace spasi dengan underscore, hapus karakter khusus
             username = name
                 .toLowerCase()
-                .replace(/\s+/g, '_')          // spasi jadi underscore
-                .replace(/[^a-z0-9_]/g, '')    // hapus karakter khusus
-                .substring(0, 20);              // maksimal 20 karakter
+                .replace(/\s+/g, '_')
+                .replace(/[^a-z0-9_]/g, '')
+                .substring(0, 20);
         }
     });
     
@@ -37,9 +36,26 @@
         quantity: '' 
     }]);
     
+    // Format currency dengan aman
+    const formatCurrency = (amount: number | null | undefined) => {
+        if (!amount || isNaN(amount)) return 'SGD $0.00';
+        return new Intl.NumberFormat('en-SG', {
+            style: 'currency',
+            currency: 'SGD',
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2
+        }).format(amount);
+    };
+    
     // Get product details by ID
     const getProductById = (productId: string) => {
-        return data.products.find((p: any) => p.id === productId);
+        return data.products.find((p: any) => p.id.toString() === productId);
+    };
+    
+    // Calculate total dengan aman
+    const calculateTotal = (price: number, quantity: number | '') => {
+        const qty = typeof quantity === 'number' ? quantity : parseInt(quantity) || 0;
+        return price * qty;
     };
     
     // Add new product row
@@ -214,7 +230,7 @@
                     </div>
                 </div>
 
-                <!-- Username Field - WAJIB dengan auto-suggest dari nama -->
+                <!-- Username Field -->
                 <div class="input-group">
                     <label for="username">
                         Username <span class="required-star">*</span>
@@ -293,7 +309,7 @@
                                     {#if item.productId && getProductById(item.productId)}
                                         {@const product = getProductById(item.productId)}
                                         <span class="product-price-badge">
-                                            ${product?.price ?? 0}
+                                            {formatCurrency(product?.sellingPrice ?? 0)}
                                         </span>
                                     {/if}
                                 </div>
@@ -314,7 +330,7 @@
                                             <option value="" disabled selected>Choose product</option>
                                             {#each data.products as product (product.id)}
                                                 <option value={product.id}>
-                                                    {product.name} • {product.unit} (${product.price})
+                                                    {product.name} • {product.unit} ({formatCurrency(product.sellingPrice)})
                                                 </option>
                                             {/each}
                                         </select>
@@ -345,7 +361,7 @@
                                         <div class="product-preview">
                                             <span class="preview-text">
                                                 {item.quantity} × {product.name} = 
-                                                <strong>${(product.price * Number(item.quantity)).toFixed(2)}</strong>
+                                                <strong>{formatCurrency(calculateTotal(product.sellingPrice, item.quantity))}</strong>
                                             </span>
                                         </div>
                                     {/if}
@@ -431,6 +447,7 @@
         </div>
     </form>
 </div>
+
 
 <style>
     * {

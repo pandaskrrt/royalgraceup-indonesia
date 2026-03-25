@@ -13,7 +13,7 @@ export const load: PageServerLoad = async ({ locals }) => {
         select: {
             id: true,
             name: true,
-            price: true,
+            sellingPrice: true,  // Ganti price dengan sellingPrice
             unit: true
         },
         orderBy: {
@@ -121,7 +121,7 @@ export const actions: Actions = {
                                 productId: item.productId, // INT
                                 lastOrdered: new Date(),
                                 totalOrders: item.quantity,
-                                lastPrice: product.price,
+                                lastPrice: product.sellingPrice,  // Ganti price dengan sellingPrice
                                 notes: `Initial order - Quantity: ${item.quantity}`
                             }
                         });

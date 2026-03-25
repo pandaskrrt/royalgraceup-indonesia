@@ -19,7 +19,7 @@ export const load: PageServerLoad = async ({ locals }) => {
                     product: {
                         select: {
                             name: true,
-                            price: true,
+                            sellingPrice: true,  // Ganti price dengan sellingPrice
                             unit: true
                         }
                     }
@@ -48,7 +48,7 @@ export const load: PageServerLoad = async ({ locals }) => {
         purchaseHistory: customer.purchaseHistory.map(history => ({
             id: history.id,
             productName: history.product.name,
-            productPrice: history.product.price,
+            productPrice: history.product.sellingPrice,  // Ganti dengan sellingPrice
             productUnit: history.product.unit,
             quantity: history.totalOrders,
             lastPrice: history.lastPrice,
