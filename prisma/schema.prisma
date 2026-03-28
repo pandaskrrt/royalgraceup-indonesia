@@ -25,6 +25,14 @@ enum OrderStatus {
   CANCELLED
 }
 
+// Tambahkan enum untuk status konfirmasi item
+enum ItemConfirmationStatus {
+  PENDING              // Belum dikonfirmasi supplier
+  CONFIRMED_READY      // Supplier konfirmasi ready
+  CONFIRMED_NOT_READY  // Supplier konfirmasi tidak ready
+  PARTIAL              // Sebagian quantity ready (jika quantity > 1)
+}
+
 model User {
   id           Int      @id @default(autoincrement())
   name         String
@@ -32,6 +40,7 @@ model User {
   username     String?  @unique
   password     String
   role         Role
+  address      String?  // Alamat untuk customer
 
   customerOrders   Order[]         @relation("CustomerOrders")
   adminActions     AdminAction[]
@@ -105,6 +114,12 @@ model OrderItem {
   quantity  Int
   price     Float  // Selling price at time of order (snapshot)
   subtotal  Float
+  
+  // Field untuk tracking konfirmasi supplier per item
+  confirmedQuantity  Int?                      @default(0) // Quantity yang dikonfirmasi ready
+  confirmationStatus ItemConfirmationStatus    @default(PENDING)
+  supplierNotes      String?                   // Catatan dari supplier untuk item ini
+  confirmedAt        DateTime?                 // Waktu konfirmasi
 
   @@unique([orderId, productId])
   @@map("order_items")
