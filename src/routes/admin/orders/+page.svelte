@@ -1,16 +1,17 @@
 <script lang="ts">
     import type { PageProps } from './$types';
     import { goto } from '$app/navigation';
-    
+
     let { data }: PageProps = $props();
-    
+
     // State
     let searchQuery = $state('');
     let statusFilter = $state('ALL');
     let currentPage = $state(1);
     let itemsPerPage = $state(10);
-    
-    // Format currency to SGD
+    let isSending = $state<number | null>(null);
+
+    // Format functions
     const formatCurrency = (amount: number) => {
         return new Intl.NumberFormat('en-SG', {
             style: 'currency',
@@ -19,30 +20,28 @@
             maximumFractionDigits: 2
         }).format(amount);
     };
-    
-    // Format date
+
     const formatDate = (date: Date) => {
         const d = new Date(date);
         const today = new Date();
         const yesterday = new Date(today);
         yesterday.setDate(yesterday.getDate() - 1);
-        
+       
         if (d.toDateString() === today.toDateString()) {
             return `Today, ${d.getHours().toString().padStart(2, '0')}:${d.getMinutes().toString().padStart(2, '0')}`;
         } else if (d.toDateString() === yesterday.toDateString()) {
             return `Yesterday, ${d.getHours().toString().padStart(2, '0')}:${d.getMinutes().toString().padStart(2, '0')}`;
         } else {
-            return d.toLocaleDateString('en-SG', { 
-                day: 'numeric', 
-                month: 'short', 
+            return d.toLocaleDateString('en-SG', {
+                day: 'numeric',
+                month: 'short',
                 year: 'numeric',
                 hour: '2-digit',
                 minute: '2-digit'
             });
         }
     };
-    
-    // Status badge style
+
     const getStatusStyle = (status: string) => {
         const styles: Record<string, string> = {
             'PENDING': 'status-pending',
@@ -58,7 +57,7 @@
         };
         return styles[status] || 'status-default';
     };
-    
+
     const getStatusLabel = (status: string) => {
         const labels: Record<string, string> = {
             'PENDING': 'Pending',
@@ -74,8 +73,7 @@
         };
         return labels[status] || status;
     };
-    
-    // Status options for filter
+
     const statusOptions = [
         { value: 'ALL', label: 'All Status' },
         { value: 'PENDING', label: 'Pending' },
@@ -89,45 +87,65 @@
         { value: 'DELIVERED', label: 'Delivered' },
         { value: 'CANCELLED', label: 'Cancelled' }
     ];
-    
-    // Filter orders
+
+    // Filter & Pagination
     const filteredOrders = $derived(
         data.orders.filter(order => {
             const matchesSearch = 
                 order.orderNumber?.toLowerCase().includes(searchQuery.toLowerCase()) ||
                 order.customer?.name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
                 order.customer?.phoneNumber?.includes(searchQuery);
-            
             const matchesStatus = statusFilter === 'ALL' || order.status === statusFilter;
-            
             return matchesSearch && matchesStatus;
         })
     );
-    
-    // Pagination
+
     let totalPages = $derived(Math.ceil(filteredOrders.length / itemsPerPage));
     let paginatedOrders = $derived(
         filteredOrders.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage)
     );
-    
-    // Reset to first page when filters change
-    $effect(() => {
-        currentPage = 1;
-    });
-    
-    // Navigate to order detail
+
+    $effect(() => { currentPage = 1; });
+
     const viewOrderDetail = (orderId: number) => {
         goto(`/admin/orders/${orderId}`);
     };
-    
-    // Create invoice
-    const createInvoice = (orderId: number) => {
-        goto(`/admin/orders/${orderId}/invoice/create`);
-    };
-    
+
     // Send invoice via WhatsApp
-    const sendInvoice = (orderId: number) => {
-        goto(`/admin/orders/${orderId}/invoice/send`);
+    const sendInvoice = async (orderId: number, orderNumber: string) => {
+        if (isSending !== null) return;
+
+        if (!confirm(`Send invoice ${orderNumber} to customer via WhatsApp?`)) {
+            return;
+        }
+
+        isSending = orderId;
+
+        try {
+            const formData = new FormData();
+            formData.append('orderId', orderId.toString());
+
+            const response = await fetch(`/admin/orders?/sendInvoice`, {
+                method: 'POST',
+                body: formData
+            });
+
+            const result = await response.json();
+
+            if (response.ok && result.success && result.whatsappLink) {
+                window.open(result.whatsappLink, '_blank');
+                alert(`✅ Success!\nInvoice ${orderNumber} has been processed.\nWhatsApp will open.`);
+                setTimeout(() => window.location.reload(), 1500);
+            } else {
+                const errorMsg = result.error || 'Unknown error occurred';
+                alert(`❌ Failed to send invoice:\n${errorMsg}`);
+            }
+        } catch (err: any) {
+            console.error('Error:', err);
+            alert(`❌ Failed to send invoice:\n${err.message || 'Network / Server Error'}`);
+        } finally {
+            isSending = null;
+        }
     };
 </script>
 
@@ -223,7 +241,11 @@
                 bind:value={searchQuery}
             />
             {#if searchQuery}
-                <button class="clear-search" onclick={() => searchQuery = ''}>
+                <button 
+                    class="clear-search" 
+                    onclick={() => searchQuery = ''}
+                    aria-label="Clear search"
+                >
                     <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
                         <path d="M12 4L4 12M4 4L12 12" stroke="#718096" stroke-width="1.5"/>
                     </svg>
@@ -233,7 +255,7 @@
 
         <div class="filter-group">
             <select class="filter-select" bind:value={statusFilter}>
-                {#each statusOptions as option}
+               {#each statusOptions as option (option.value)}
                     <option value={option.value}>{option.label}</option>
                 {/each}
             </select>
@@ -258,7 +280,8 @@
                     <th>Invoice</th>
                     <th>Date</th>
                     <th>Actions</th>
-                </thead>
+                </tr>
+            </thead>
             <tbody>
                 {#each paginatedOrders as order (order.id)}
                     <tr>
@@ -272,22 +295,7 @@
                             </div>
                         </td>
                         <td class="items-cell">
-                            <div class="items-preview">
-                                <span class="item-count">{order.itemCount} item{order.itemCount !== 1 ? 's' : ''}</span>
-                                <div class="items-tooltip">
-                                    {#each order.items.slice(0, 3) as item}
-                                        <div class="tooltip-item">
-                                            <span>{item.productName}</span>
-                                            <span>{item.quantity} × {formatCurrency(item.productPrice)}</span>
-                                        </div>
-                                    {/each}
-                                    {#if order.items.length > 3}
-                                        <div class="tooltip-more">
-                                            +{order.items.length - 3} more items
-                                        </div>
-                                    {/if}
-                                </div>
-                            </div>
+                            <span class="item-count">{order.itemCount} item{order.itemCount !== 1 ? 's' : ''}</span>
                         </td>
                         <td class="total">{formatCurrency(order.totalAmount)}</td>
                         <td>
@@ -299,9 +307,7 @@
                             {#if order.invoiceNumber}
                                 <span class="invoice-badge">
                                     {order.invoiceNumber}
-                                    {#if order.invoiceSent}
-                                        <span class="invoice-sent">✓</span>
-                                    {/if}
+                                    {#if order.invoiceSent}<span class="invoice-sent">✓</span>{/if}
                                 </span>
                             {:else}
                                 <span class="no-invoice">-</span>
@@ -311,39 +317,26 @@
                             <span class="date">{formatDate(order.createdAt)}</span>
                         </td>
                         <td class="actions-cell">
-                            <button 
+                            <button
                                 class="action-btn view"
                                 onclick={() => viewOrderDetail(order.id)}
                                 title="View Details"
                             >
-                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                                    <circle cx="12" cy="12" r="3"/>
-                                    <path d="M22 12c-2.667 4.667-6 7-10 7s-7.333-2.333-10-7c2.667-4.667 6-7 10-7s7.333 2.333 10 7z"/>
-                                </svg>
+                                👁️
                             </button>
-                            
-                            {#if order.status === 'SUPPLIER_CONFIRMED'}
-                                <button 
-                                    class="action-btn invoice"
-                                    onclick={() => createInvoice(order.id)}
-                                    title="Create Invoice"
-                                >
-                                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                                        <path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8l-6-6z"/>
-                                        <path d="M14 2v6h6M16 13H8M16 17H8M10 9H8"/>
-                                    </svg>
-                                </button>
-                            {/if}
-                            
+
                             {#if order.status === 'INVOICE_CREATED' && !order.invoiceSent}
-                                <button 
+                                <button
                                     class="action-btn send"
-                                    onclick={() => sendInvoice(order.id)}
+                                    disabled={isSending === order.id}
+                                    onclick={() => sendInvoice(order.id, order.orderNumber)}
                                     title="Send Invoice via WhatsApp"
                                 >
-                                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                                        <path d="M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z"/>
-                                    </svg>
+                                    {#if isSending === order.id}
+                                        <span class="spinner-small"></span>
+                                    {:else}
+                                        📱 Send WA
+                                    {/if}
                                 </button>
                             {/if}
                         </td>
@@ -351,12 +344,7 @@
                 {:else}
                     <tr>
                         <td colspan="8" class="empty-state">
-                            <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" opacity="0.5">
-                                <circle cx="12" cy="12" r="10"/>
-                                <path d="M12 6v6l4 2"/>
-                            </svg>
                             <p>No orders found</p>
-                            <span class="empty-sub">Try adjusting your filters</span>
                         </td>
                     </tr>
                 {/each}
@@ -376,7 +364,7 @@
             </button>
             
             <div class="page-numbers">
-                {#each { length: totalPages } as _, i (i)}
+                {#each Array(totalPages) as _, i (i)}
                     <button 
                         class="page-number"
                         class:active={currentPage === i + 1}
@@ -407,7 +395,6 @@
         min-height: 100vh;
     }
 
-    /* Header */
     .page-header {
         margin-bottom: 24px;
     }
@@ -424,7 +411,6 @@
         font-size: 0.9rem;
     }
 
-    /* Stats Grid */
     .stats-grid {
         display: grid;
         grid-template-columns: repeat(4, 1fr);
@@ -480,7 +466,6 @@
         color: #1e293b;
     }
 
-    /* Filters */
     .filters-bar {
         display: flex;
         gap: 16px;
@@ -559,14 +544,12 @@
         border-color: #4CAF50;
     }
 
-    /* Results Info */
     .results-info {
         margin-bottom: 16px;
         font-size: 0.9rem;
         color: #64748b;
     }
 
-    /* Table */
     .table-container {
         background: white;
         border-radius: 20px;
@@ -626,53 +609,8 @@
         color: #64748b;
     }
 
-    .items-cell {
-        position: relative;
-    }
-
-    .items-preview {
-        cursor: help;
-    }
-
     .item-count {
         color: #475569;
-    }
-
-    .items-tooltip {
-        position: absolute;
-        bottom: 100%;
-        left: 0;
-        background: white;
-        border: 1px solid #e2e8f0;
-        border-radius: 8px;
-        padding: 8px;
-        box-shadow: 0 4px 12px rgba(0,0,0,0.1);
-        display: none;
-        min-width: 200px;
-        z-index: 100;
-    }
-
-    .items-preview:hover .items-tooltip {
-        display: block;
-    }
-
-    .tooltip-item {
-        display: flex;
-        justify-content: space-between;
-        padding: 4px 0;
-        font-size: 0.85rem;
-        border-bottom: 1px dashed #e2e8f0;
-    }
-
-    .tooltip-item:last-child {
-        border-bottom: none;
-    }
-
-    .tooltip-more {
-        text-align: center;
-        font-size: 0.75rem;
-        color: #94a3b8;
-        padding-top: 4px;
     }
 
     .total {
@@ -725,7 +663,6 @@
         color: #64748b;
     }
 
-    /* Actions */
     .actions-cell {
         display: flex;
         gap: 6px;
@@ -743,6 +680,7 @@
         align-items: center;
         justify-content: center;
         transition: all 0.2s;
+        position: relative;
     }
 
     .action-btn.view:hover {
@@ -751,27 +689,40 @@
         color: #1976d2;
     }
 
-    .action-btn.invoice:hover {
-        background: #f3e5f5;
-        border-color: #9c27b0;
-        color: #9c27b0;
+    .action-btn.send {
+        background: linear-gradient(135deg, #25D366, #128C7E);
+        border-color: #25D366;
+        color: white;
     }
 
-    .action-btn.send:hover {
-        background: #e1f5fe;
-        border-color: #0288d1;
-        color: #0288d1;
+    .action-btn.send:hover:not(:disabled) {
+        background: linear-gradient(135deg, #128C7E, #075E54);
+        transform: translateY(-1px);
+        box-shadow: 0 4px 12px rgba(37, 211, 102, 0.3);
     }
 
-    /* Empty State */
+    .action-btn.send:disabled {
+        opacity: 0.7;
+        cursor: not-allowed;
+        transform: none;
+    }
+
+    .spinner-small {
+        width: 16px;
+        height: 16px;
+        border: 2px solid white;
+        border-top-color: transparent;
+        border-radius: 50%;
+        animation: spin 0.8s linear infinite;
+    }
+
+    @keyframes spin {
+        to { transform: rotate(360deg); }
+    }
+
     .empty-state {
         text-align: center;
         padding: 60px 20px !important;
-    }
-
-    .empty-state svg {
-        margin-bottom: 16px;
-        stroke: #94a3b8;
     }
 
     .empty-state p {
@@ -781,12 +732,6 @@
         font-weight: 500;
     }
 
-    .empty-sub {
-        font-size: 0.85rem;
-        color: #94a3b8;
-    }
-
-    /* Pagination */
     .pagination {
         display: flex;
         align-items: center;
@@ -840,7 +785,6 @@
         background: #f8fafc;
     }
 
-    /* Responsive */
     @media (max-width: 1024px) {
         .stats-grid {
             grid-template-columns: repeat(2, 1fr);
@@ -854,6 +798,15 @@
 
         .stats-grid {
             grid-template-columns: 1fr;
+        }
+        
+        .actions-cell {
+            flex-wrap: wrap;
+        }
+        
+        .action-btn {
+            width: 32px;
+            height: 32px;
         }
     }
 </style>

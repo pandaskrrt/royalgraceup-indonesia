@@ -19,7 +19,7 @@ export const load: PageServerLoad = async ({ locals }) => {
                     product: {
                         select: {
                             name: true,
-                            sellingPrice: true,  // Ganti price dengan sellingPrice
+                            sellingPrice: true,
                             unit: true
                         }
                     }
@@ -45,10 +45,11 @@ export const load: PageServerLoad = async ({ locals }) => {
         name: customer.name,
         phoneNumber: customer.phoneNumber,
         username: customer.username,
+        address: customer.address, // Tambahkan address
         purchaseHistory: customer.purchaseHistory.map(history => ({
             id: history.id,
             productName: history.product.name,
-            productPrice: history.product.sellingPrice,  // Ganti dengan sellingPrice
+            productPrice: history.product.sellingPrice,
             productUnit: history.product.unit,
             quantity: history.totalOrders,
             lastPrice: history.lastPrice,
@@ -80,7 +81,6 @@ export const actions: Actions = {
             return fail(400, { error: 'Customer ID is required' });
         }
 
-        // KONVERSI KE INTEGER!
         const customerIdNum = parseInt(customerId);
 
         try {

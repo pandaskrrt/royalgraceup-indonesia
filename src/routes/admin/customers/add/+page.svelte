@@ -10,6 +10,7 @@
     // State untuk form fields
     let name = $state(form?.name || '');
     let username = $state(form?.username || '');
+    let address = $state(form?.address || '');
     
     // Auto-generate username dari nama (lowercase, tanpa spasi)
     $effect(() => {
@@ -256,6 +257,28 @@
                         {/if}
                     </span>
                 </div>
+
+                <!-- Address Field -->
+                <div class="input-group">
+                    <label for="address">
+                        Address <span class="optional-star">(Optional)</span>
+                    </label>
+                    <div class="input-wrapper">
+                        <span class="input-icon">📍</span>
+                        <textarea 
+                            id="address"
+                            name="address"
+                            bind:value={address}
+                            placeholder="Enter customer address for delivery"
+                            rows="3"
+                            disabled={isLoading || form?.success}
+                            class="form-input with-icon textarea"
+                        ></textarea>
+                    </div>
+                    <span class="input-hint">
+                        Used for shipping and invoice purposes
+                    </span>
+                </div>
             </div>
         </div>
 
@@ -447,7 +470,6 @@
         </div>
     </form>
 </div>
-
 
 <style>
     * {
@@ -663,6 +685,13 @@
         margin-left: 2px;
     }
 
+    .optional-star {
+        color: #94a3b8;
+        font-size: 0.7rem;
+        font-weight: normal;
+        margin-left: 4px;
+    }
+
     .input-wrapper {
         position: relative;
     }
@@ -690,6 +719,16 @@
 
     .form-input.with-icon {
         padding-left: 44px;
+    }
+
+    .form-input.textarea {
+        height: auto;
+        line-height: 1.4;
+        font-family: inherit;
+        padding-top: 12px;
+        padding-bottom: 12px;
+        resize: vertical;
+        min-height: 80px;
     }
 
     .form-input:focus {

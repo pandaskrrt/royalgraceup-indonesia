@@ -13,7 +13,7 @@ export const load: PageServerLoad = async ({ locals }) => {
         select: {
             id: true,
             name: true,
-            sellingPrice: true,  // Ganti price dengan sellingPrice
+            sellingPrice: true,
             unit: true
         },
         orderBy: {
@@ -38,13 +38,14 @@ export const actions: Actions = {
         const phoneNumber = formData.get('phoneNumber') as string;
         const username = formData.get('username') as string;
         const password = formData.get('password') as string;
+        const address = formData.get('address') as string;
         const hasLastOrders = formData.get('hasLastOrders') === 'on';
         
         // Validasi dasar
         if (!name || !phoneNumber || !username || !password) {
             return fail(400, { 
                 error: 'Name, phone number, username and password are required!',
-                name, phoneNumber, username
+                name, phoneNumber, username, address
             });
         }
         
@@ -57,7 +58,7 @@ export const actions: Actions = {
             if (existingUser) {
                 return fail(400, { 
                     error: 'Phone number already registered!',
-                    name, phoneNumber, username
+                    name, phoneNumber, username, address
                 });
             }
             
@@ -69,7 +70,7 @@ export const actions: Actions = {
             if (existingUsername) {
                 return fail(400, { 
                     error: 'Username already taken! Please choose another one.',
-                    name, phoneNumber, username
+                    name, phoneNumber, username, address
                 });
             }
             
@@ -81,13 +82,14 @@ export const actions: Actions = {
                 parallelism: 1
             });
             
-            // Buat user
+            // Buat user dengan address
             const newUser = await db.user.create({
                 data: {
                     name,
                     phoneNumber,
                     username,
                     password: hashedPassword,
+                    address: address || null,
                     role: 'CUSTOMER'
                 }
             });
@@ -102,7 +104,7 @@ export const actions: Actions = {
                 for (let i = 0; i < productIds.length; i++) {
                     if (productIds[i] && quantities[i]) {
                         orderItems.push({
-                            productId: parseInt(productIds[i]), // KONVERSI KE INT!
+                            productId: parseInt(productIds[i]),
                             quantity: parseInt(quantities[i])
                         });
                     }
@@ -111,17 +113,17 @@ export const actions: Actions = {
                 // Simpan ke database
                 for (const item of orderItems) {
                     const product = await db.product.findUnique({
-                        where: { id: item.productId } // SEKARANG INT
+                        where: { id: item.productId }
                     });
                     
                     if (product) {
                         await db.customerHistory.create({
                             data: {
                                 customerId: newUser.id,
-                                productId: item.productId, // INT
+                                productId: item.productId,
                                 lastOrdered: new Date(),
                                 totalOrders: item.quantity,
-                                lastPrice: product.sellingPrice,  // Ganti price dengan sellingPrice
+                                lastPrice: product.sellingPrice,
                                 notes: `Initial order - Quantity: ${item.quantity}`
                             }
                         });
@@ -138,7 +140,7 @@ export const actions: Actions = {
             console.error('Error:', error);
             return fail(500, { 
                 error: 'Failed to add customer',
-                name, phoneNumber, username
+                name, phoneNumber, username, address
             });
         }
     }

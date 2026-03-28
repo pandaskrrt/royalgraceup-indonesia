@@ -6,9 +6,7 @@
     let { data, form }: PageProps = $props();
     let isLoading = $state(false);
     let isSending = $state(false);
-    let selectedStatus = $state('');
     
-    // Format currency to SGD
     const formatCurrency = (amount: number) => {
         return new Intl.NumberFormat('en-SG', {
             style: 'currency',
@@ -18,7 +16,6 @@
         }).format(amount);
     };
     
-    // Format date
     const formatDate = (date: Date) => {
         return new Intl.DateTimeFormat('en-SG', {
             day: 'numeric',
@@ -29,7 +26,6 @@
         }).format(new Date(date));
     };
     
-    // Status badge style
     const getStatusStyle = (status: string) => {
         const styles: Record<string, string> = {
             'PENDING': 'status-pending',
@@ -62,7 +58,25 @@
         return labels[status] || status;
     };
     
-    // Shipping status options
+    const getItemStatusStyle = (confirmationStatus: string) => {
+        if (!confirmationStatus) return 'item-pending';
+        const styles: Record<string, string> = {
+            'PENDING': 'item-pending',
+            'CONFIRMED_READY': 'item-ready',
+            'CONFIRMED_NOT_READY': 'item-not-ready',
+            'PARTIAL': 'item-partial'
+        };
+        return styles[confirmationStatus] || 'item-pending';
+    };
+    
+    const getItemStatusLabel = (confirmationStatus: string, confirmedQuantity: number, totalQuantity: number) => {
+        if (!confirmationStatus || confirmationStatus === 'PENDING') return '⏳ Pending Confirmation';
+        if (confirmationStatus === 'CONFIRMED_READY') return '✓ Ready';
+        if (confirmationStatus === 'CONFIRMED_NOT_READY') return '✗ Not Ready';
+        if (confirmationStatus === 'PARTIAL') return `◔ Partial (${confirmedQuantity}/${totalQuantity})`;
+        return '⏳ Pending Confirmation';
+    };
+    
     const shippingStatuses = [
         { value: 'PROCESSING', label: 'Processing' },
         { value: 'READY_FOR_SHIPPING', label: 'Ready to Ship' },
@@ -70,7 +84,6 @@
         { value: 'DELIVERED', label: 'Delivered' }
     ];
     
-    // Handle admin confirm
     const handleAdminConfirm = () => {
         isLoading = true;
         return async ({ result, update }: any) => {
@@ -82,7 +95,6 @@
         };
     };
     
-    // Handle create invoice
     const handleCreateInvoice = () => {
         isLoading = true;
         return async ({ result, update }: any) => {
@@ -94,26 +106,10 @@
         };
     };
     
-    // NEW: Handle send invoice via WhatsApp
-    const handleSendInvoice = () => {
-        isSending = true;
-        return async ({ result, update }: any) => {
-            await update();
-            isSending = false;
-            if (result.type === 'success' && result.data?.whatsappLink) {
-                // Open WhatsApp in new tab
-                window.open(result.data.whatsappLink, '_blank');
-                // Reload page to show updated status
-                setTimeout(() => {
-                    window.location.reload();
-                }, 1000);
-            } else if (result.data?.error) {
-                alert(result.data.error);
-            }
-        };
+    const printInvoice = () => {
+        window.open(`/api/print-invoice/${data.order.id}`, '_blank');
     };
     
-    // Handle status update
     const handleStatusUpdate = () => {
         isLoading = true;
         return async ({ result, update }: any) => {
@@ -125,7 +121,6 @@
         };
     };
     
-    // Handle cancel order
     const handleCancelOrder = () => {
         if (confirm('Are you sure you want to cancel this order?')) {
             isLoading = true;
@@ -138,6 +133,22 @@
             };
         }
     };
+    
+    const handleSendInvoiceText = () => {
+        isSending = true;
+        return async ({ result, update }: any) => {
+            await update();
+            isSending = false;
+            if (result.type === 'success' && result.data?.success) {
+                alert(`✓ Invoice link sent successfully to ${data.order.customer?.phoneNumber}!`);
+                setTimeout(() => {
+                    window.location.reload();
+                }, 1500);
+            } else if (result.data?.error) {
+                alert('Error: ' + result.data.error);
+            }
+        };
+    };
 </script>
 
 <svelte:head>
@@ -145,15 +156,13 @@
 </svelte:head>
 
 <div class="detail-page">
-    <!-- Header -->
-    <div class="header">
+    <div class="header no-print">
         <button class="back-btn" onclick={() => goto('/admin/orders')}>
             ←
         </button>
         <h1>Order Details</h1>
     </div>
 
-    <!-- Order Info Card -->
     <div class="info-card">
         <div class="order-number-badge">
             <span class="label">Order Number</span>
@@ -168,7 +177,6 @@
         </div>
     </div>
 
-    <!-- Customer Info -->
     <div class="section">
         <h2>Customer Information</h2>
         <div class="customer-card">
@@ -178,31 +186,46 @@
             <div class="customer-details">
                 <span class="customer-name">{data.order.customer?.name || '-'}</span>
                 <span class="customer-phone">{data.order.customer?.phoneNumber || '-'}</span>
+                {#if data.order.customer?.address}
+                    <span class="customer-address">📍 {data.order.customer.address}</span>
+                {/if}
             </div>
         </div>
     </div>
 
-    <!-- Order Items -->
-    <div class="section">
-        <h2>Order Items</h2>
-        <div class="items-list">
-            {#each data.order.items as item}
-                <div class="item-card">
-                    <div class="item-info">
-                        <span class="item-name">{item.product?.name || 'Unknown'}</span>
-                        <span class="item-unit">{item.product?.unit || '-'}</span>
+    <!-- Order Items Section -->
+        <div class="section">
+            <h2>Order Items</h2>
+            <div class="items-list">
+                {#each data.order.items as item (item.id)}
+                    <div class="item-card {getItemStatusStyle(item.confirmationStatus)}">
+                        <div class="item-info">
+                            <span class="item-name">{item.product?.name || 'Unknown'}</span>
+                            <span class="item-unit">{item.product?.unit || '-'}</span>
+                        </div>
+                        <div class="item-details">
+                            <span class="item-qty">{item.quantity} ×</span>
+                            <span class="item-price">{formatCurrency(item.price)}</span>
+                            <span class="item-subtotal">{formatCurrency(item.subtotal)}</span>
+                        </div>
+                        
+                        <div class="supplier-confirmation">
+                            <span class="confirmation-label">Supplier Status:</span>
+                            <span class="confirmation-badge {getItemStatusStyle(item.confirmationStatus)}">
+                                {getItemStatusLabel(item.confirmationStatus, item.confirmedQuantity || 0, item.quantity)}
+                            </span>
+                            {#if item.supplierNotes}
+                                <span class="supplier-note">📝 Note: {item.supplierNotes}</span>
+                            {/if}
+                            {#if item.confirmedAt}
+                                <span class="confirmed-date">📅 {new Date(item.confirmedAt).toLocaleDateString('en-SG')}</span>
+                            {/if}
+                        </div>
                     </div>
-                    <div class="item-details">
-                        <span class="item-qty">{item.quantity} ×</span>
-                        <span class="item-price">{formatCurrency(item.price)}</span>
-                        <span class="item-subtotal">{formatCurrency(item.subtotal)}</span>
-                    </div>
-                </div>
-            {/each}
+                {/each}
+            </div>
         </div>
-    </div>
 
-    <!-- Notes -->
     {#if data.order.notes}
         <div class="section">
             <h2>Customer Notes</h2>
@@ -213,7 +236,6 @@
         </div>
     {/if}
 
-    <!-- Total -->
     <div class="total-card">
         <div class="total-row">
             <span>Total Amount</span>
@@ -221,9 +243,7 @@
         </div>
     </div>
 
-    <!-- Action Buttons based on Status -->
-    <div class="action-buttons">
-        <!-- Status: PENDING -->
+    <div class="action-buttons no-print">
         {#if data.order.status === 'PENDING'}
             <div class="info-message">
                 <p>⏳ Waiting for supplier confirmation...</p>
@@ -241,7 +261,6 @@
             </form>
         {/if}
 
-        <!-- Status: SUPPLIER_CONFIRMED -->
         {#if data.order.status === 'SUPPLIER_CONFIRMED'}
             <div class="info-message success">
                 <p>✅ Supplier has confirmed this order</p>
@@ -264,7 +283,6 @@
             </form>
         {/if}
 
-        <!-- Status: ADMIN_CONFIRMED -->
         {#if data.order.status === 'ADMIN_CONFIRMED'}
             <div class="info-message success">
                 <p>✅ Order confirmed by admin. Ready to create invoice.</p>
@@ -281,40 +299,69 @@
             </form>
         {/if}
 
-        <!-- NEW: Status: INVOICE_CREATED - Show Send Invoice Button -->
-        {#if data.order.status === 'INVOICE_CREATED' && !data.order.invoiceSent}
-            <div class="info-message invoice-ready">
-                <p>📄 Invoice has been created. Ready to send to customer.</p>
-            </div>
-            <form method="POST" action="?/sendInvoice" use:enhance={handleSendInvoice}>
-                <button type="submit" class="action-btn send-invoice" disabled={isSending}>
-                    {#if isSending}
-                        <span class="spinner"></span>
-                        Preparing...
-                    {:else}
-                        💬 Send via WhatsApp
-                    {/if}
+        {#if data.order.status === 'INVOICE_CREATED' || data.order.status === 'INVOICE_SENT'}
+            <div class="invoice-actions-grid">
+                <button class="action-btn print-invoice" onclick={printInvoice}>
+                    🖨️ Print Invoice
                 </button>
-            </form>
-            <div class="info-tip">
-                💡 Tip: WhatsApp will open with auto-filled message. Just send it!
+                <!-- Tombol Download PDF dihapus -->
+            </div>
+            <div class="action-divider">
+                <span>or</span>
             </div>
         {/if}
 
-        <!-- Status: INVOICE_SENT, PROCESSING, READY_FOR_SHIPPING, SHIPPED -->
+        {#if data.order.status === 'INVOICE_CREATED' && !data.order.invoiceSent}
+            <div class="info-message invoice-ready">
+                <p>📄 Invoice has been created. Ready to send to customer.</p>
+                <p class="small">
+                    Will be sent to: <strong>{data.order.customer?.phoneNumber || 'No phone number'}</strong>
+                </p>
+                <p class="small">
+                    📱 Sending as text message with invoice link
+                </p>
+            </div>
+            
+            <form method="POST" action="?/sendInvoiceText" use:enhance={handleSendInvoiceText}>
+                <button 
+                    type="submit" 
+                    class="action-btn send-invoice" 
+                    disabled={isSending || !data.order.customer?.phoneNumber}
+                >
+                    {#if isSending}
+                        <span class="spinner"></span>
+                        Sending to {data.order.customer?.phoneNumber}...
+                    {:else}
+                        💬 Send Invoice via WhatsApp
+                    {/if}
+                </button>
+            </form>
+            
+            {#if !data.order.customer?.phoneNumber}
+                <div class="info-tip error">
+                    ⚠️ Customer phone number is missing! Please update customer info.
+                </div>
+            {:else}
+                <div class="info-tip">
+                    💡 Customer will receive a link to view and download the invoice.
+                </div>
+            {/if}
+        {/if}
+
+        <!-- Status Update Section -->
         {#if ['INVOICE_SENT', 'PROCESSING', 'READY_FOR_SHIPPING', 'SHIPPED'].includes(data.order.status)}
             <div class="status-update">
                 <h3>Update Shipping Status</h3>
                 <form method="POST" action="?/updateStatus" use:enhance={handleStatusUpdate}>
-                    <select name="status" bind:value={selectedStatus} class="status-select">
-                        <option value="" disabled>Select status</option>
-                        {#each shippingStatuses as s}
+                    <select name="status" class="status-select">
+                        <option value="" disabled selected>Select status</option>
+                        {#each shippingStatuses as s (s.value)}
                             <option value={s.value} selected={data.order.status === s.value}>
                                 {s.label}
                             </option>
                         {/each}
                     </select>
-                    <button type="submit" class="action-btn update-status" disabled={isLoading || !selectedStatus}>
+                    <button type="submit" class="action-btn update-status" disabled={isLoading}>
                         {#if isLoading}
                             <span class="spinner"></span>
                             Updating...
@@ -326,14 +373,12 @@
             </div>
         {/if}
 
-        <!-- Status: DELIVERED -->
         {#if data.order.status === 'DELIVERED'}
             <div class="info-message completed">
                 <p>✅ Order has been delivered successfully!</p>
             </div>
         {/if}
 
-        <!-- Status: CANCELLED -->
         {#if data.order.status === 'CANCELLED'}
             <div class="info-message cancelled">
                 <p>❌ This order has been cancelled</p>
@@ -343,39 +388,7 @@
 </div>
 
 <style>
-    /* Keep all existing styles and add these new ones */
-    
-    .action-btn.send-invoice {
-        background: linear-gradient(135deg, #25D366, #128C7E);
-        color: white;
-        box-shadow: 0 8px 20px rgba(37, 211, 102, 0.3);
-    }
-    
-    .info-message.invoice-ready {
-        background: #f3e5f5;
-        border-left-color: #9c27b0;
-        color: #6a1b9a;
-    }
-    
-    .info-tip {
-        background: #fff8e1;
-        border-radius: 12px;
-        padding: 10px 16px;
-        font-size: 0.8rem;
-        color: #f57c00;
-        text-align: center;
-    }
-    
-    /* Rest of existing styles remain the same */
-    .detail-page {
-        max-width: 100%;
-        min-height: 100vh;
-        background: #f5f7fa;
-        padding: 16px;
-        padding-bottom: 30px;
-    }
-
-    /* ... (keep all other existing styles) ... */
+    /* ... semua style tetap sama seperti sebelumnya ... */
     .detail-page {
         max-width: 100%;
         min-height: 100vh;
@@ -525,6 +538,13 @@
         color: #64748b;
     }
 
+    .customer-address {
+        display: block;
+        font-size: 0.8rem;
+        color: #4CAF50;
+        margin-top: 4px;
+    }
+
     .items-list {
         display: flex;
         flex-direction: column;
@@ -536,6 +556,31 @@
         border-radius: 16px;
         padding: 14px;
         border: 1px solid #edf2f7;
+        transition: all 0.2s;
+    }
+
+    .item-card.item-not-ready {
+        background: #fff5f5;
+        border-left: 4px solid #ef4444;
+        border-color: #fee2e2;
+    }
+
+    .item-card.item-ready {
+        background: #f0fdf4;
+        border-left: 4px solid #4CAF50;
+        border-color: #dcfce7;
+    }
+
+    .item-card.item-partial {
+        background: #fff7ed;
+        border-left: 4px solid #f97316;
+        border-color: #ffedd5;
+    }
+
+    .item-card.item-pending {
+        background: #fefce8;
+        border-left: 4px solid #eab308;
+        border-color: #fef9c3;
     }
 
     .item-info {
@@ -563,6 +608,7 @@
         justify-content: space-between;
         align-items: center;
         font-size: 0.9rem;
+        margin-bottom: 8px;
     }
 
     .item-qty {
@@ -576,6 +622,56 @@
     .item-subtotal {
         font-weight: 600;
         color: #4CAF50;
+    }
+
+    .supplier-confirmation {
+        margin-top: 10px;
+        padding-top: 8px;
+        border-top: 1px dashed #e2e8f0;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        flex-wrap: wrap;
+    }
+
+    .confirmation-label {
+        font-size: 0.7rem;
+        color: #64748b;
+        font-weight: 500;
+    }
+
+    .confirmation-badge {
+        display: inline-block;
+        padding: 3px 10px;
+        border-radius: 30px;
+        font-size: 0.7rem;
+        font-weight: 600;
+    }
+
+    .confirmation-badge.item-ready {
+        background: #e8f5e9;
+        color: #2e7d32;
+    }
+
+    .confirmation-badge.item-not-ready {
+        background: #ffebee;
+        color: #c62828;
+    }
+
+    .confirmation-badge.item-partial {
+        background: #fff3e0;
+        color: #f57c00;
+    }
+
+    .confirmation-badge.item-pending {
+        background: #f1f5f9;
+        color: #64748b;
+    }
+
+    .supplier-note {
+        font-size: 0.7rem;
+        color: #f97316;
+        font-style: italic;
     }
 
     .notes-card {
@@ -627,6 +723,67 @@
         margin-top: 20px;
     }
 
+    .invoice-actions-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 12px;
+        margin-bottom: 8px;
+    }
+
+    .action-btn.print-invoice {
+        padding: 14px;
+        border: none;
+        border-radius: 30px;
+        font-size: 1rem;
+        font-weight: 600;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        cursor: pointer;
+        transition: all 0.2s;
+        background: white;
+        border: 2px solid #e2e8f0;
+        color: #475569;
+    }
+
+    .action-btn.print-invoice:hover {
+        background: #f8fafc;
+        border-color: #4CAF50;
+        transform: translateY(-1px);
+    }
+
+    .action-divider {
+        text-align: center;
+        position: relative;
+        margin: 8px 0;
+    }
+
+    .action-divider::before,
+    .action-divider::after {
+        content: '';
+        position: absolute;
+        top: 50%;
+        width: calc(50% - 30px);
+        height: 1px;
+        background: #e2e8f0;
+    }
+
+    .action-divider::before {
+        left: 0;
+    }
+
+    .action-divider::after {
+        right: 0;
+    }
+
+    .action-divider span {
+        background: #f5f7fa;
+        padding: 0 12px;
+        color: #94a3b8;
+        font-size: 0.8rem;
+    }
+
     .info-message {
         background: #f1f5f9;
         border-radius: 16px;
@@ -655,6 +812,18 @@
         color: #991b1b;
     }
 
+    .info-message.invoice-ready {
+        background: #f3e5f5;
+        border-left-color: #9c27b0;
+        color: #6a1b9a;
+    }
+
+    .info-message .small {
+        font-size: 0.75rem;
+        margin-top: 8px;
+        opacity: 0.8;
+    }
+
     .action-btn {
         width: 100%;
         padding: 14px;
@@ -680,6 +849,12 @@
         background: linear-gradient(135deg, #FF9800, #F57C00);
         color: white;
         box-shadow: 0 8px 20px rgba(255, 152, 0, 0.3);
+    }
+
+    .action-btn.send-invoice {
+        background: linear-gradient(135deg, #25D366, #128C7E);
+        color: white;
+        box-shadow: 0 8px 20px rgba(37, 211, 102, 0.3);
     }
 
     .action-btn.update-status {
@@ -739,6 +914,21 @@
         border-color: #4CAF50;
     }
 
+    .info-tip {
+        background: #fff8e1;
+        border-radius: 12px;
+        padding: 10px 16px;
+        font-size: 0.8rem;
+        color: #f57c00;
+        text-align: center;
+    }
+
+    .info-tip.error {
+        background: #fee2e2;
+        color: #dc2626;
+        border-left-color: #dc2626;
+    }
+
     .spinner {
         width: 18px;
         height: 18px;
@@ -756,6 +946,15 @@
         .action-btn {
             padding: 12px;
             font-size: 0.9rem;
+        }
+        
+        .invoice-actions-grid {
+            grid-template-columns: 1fr;
+        }
+        
+        .supplier-confirmation {
+            flex-direction: column;
+            align-items: flex-start;
         }
     }
 </style>

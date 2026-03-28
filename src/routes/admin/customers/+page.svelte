@@ -20,7 +20,7 @@
     const formatDate = (date: Date | null) => {
         if (!date) return '-';
         const d = new Date(date);
-        return d.toLocaleDateString('en-US', { 
+        return d.toLocaleDateString('en-SG', { 
             day: 'numeric', 
             month: 'short', 
             year: 'numeric',
@@ -29,11 +29,11 @@
         });
     };
     
-    // Format currency
+    // Format currency (SGD)
     const formatCurrency = (amount: number) => {
-        return new Intl.NumberFormat('en-US', {
+        return new Intl.NumberFormat('en-SG', {
             style: 'currency',
-            currency: 'USD',
+            currency: 'SGD',
             minimumFractionDigits: 2
         }).format(amount);
     };
@@ -43,7 +43,8 @@
         data.customers.filter(c => 
             c.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
             c.phoneNumber.includes(searchQuery) ||
-            (c.username && c.username.toLowerCase().includes(searchQuery.toLowerCase()))
+            (c.username && c.username.toLowerCase().includes(searchQuery.toLowerCase())) ||
+            (c.address && c.address.toLowerCase().includes(searchQuery.toLowerCase()))
         )
     );
     
@@ -128,7 +129,7 @@
             <input 
                 type="text" 
                 class="search-input"
-                placeholder="Search customers (name, phone, username)..."
+                placeholder="Search customers (name, phone, username, address)..."
                 bind:value={searchQuery}
             />
             {#if searchQuery}
@@ -157,6 +158,7 @@
                 <tr>
                     <th>Name</th>
                     <th>Contact</th>
+                    <th>Address</th>
                     <th>Username</th>
                     <th>Orders</th>
                     <th>Actions</th>
@@ -179,6 +181,17 @@
                             <div class="contact-info">
                                 <span class="contact-phone">{customer.phoneNumber}</span>
                             </div>
+                        </td>
+                        <td class="address-cell">
+                            {#if customer.address}
+                                <span class="address-text" title={customer.address}>
+                                    {customer.address.length > 40 
+                                        ? customer.address.substring(0, 40) + '...' 
+                                        : customer.address}
+                                </span>
+                            {:else}
+                                <span class="address-empty">—</span>
+                            {/if}
                         </td>
                         <td>
                             <span class="username">@{customer.username || '-'}</span>
@@ -221,7 +234,7 @@
                     </tr>
                 {:else}
                     <tr>
-                        <td colspan="5" class="empty-state">
+                        <td colspan="6" class="empty-state">
                             <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" opacity="0.5">
                                 <circle cx="12" cy="8" r="4"/>
                                 <path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/>
@@ -236,7 +249,7 @@
     </div>
 
     <!-- Modal for Purchase History -->
-   {#if showModal && selectedCustomer}
+    {#if showModal && selectedCustomer}
         <div 
             class="modal-overlay" 
             role="button"
@@ -260,6 +273,11 @@
                         <p class="customer-subtitle">
                             {selectedCustomer.name} • @{selectedCustomer.username} • {selectedCustomer.phoneNumber}
                         </p>
+                        {#if selectedCustomer.address}
+                            <p class="customer-address-modal">
+                                📍 {selectedCustomer.address}
+                            </p>
+                        {/if}
                     </div>
                     <button 
                         class="modal-close" 
@@ -371,6 +389,9 @@
                     <div class="delete-details">
                         <p>• Phone: {customerToDelete.phoneNumber}</p>
                         <p>• Username: @{customerToDelete.username}</p>
+                        {#if customerToDelete.address}
+                            <p>• Address: {customerToDelete.address}</p>
+                        {/if}
                         <p>• Orders: {customerToDelete.orderCount || 0}</p>
                         <p>• Purchase History: {customerToDelete.purchaseHistory.length} items</p>
                     </div>
@@ -409,7 +430,7 @@
 
 <style>
     .customers-page {
-        max-width: 1200px;
+        max-width: 1400px;
         margin: 0 auto;
         padding: 24px;
         background: #f8fafc;
@@ -554,7 +575,7 @@
     .customers-table {
         width: 100%;
         border-collapse: collapse;
-        min-width: 800px;
+        min-width: 900px;
     }
 
     .customers-table th {
@@ -614,6 +635,24 @@
         letter-spacing: -0.01em;
     }
 
+    /* Address Cell */
+    .address-cell {
+        max-width: 250px;
+    }
+
+    .address-text {
+        font-size: 0.85rem;
+        color: #475569;
+        display: block;
+        line-height: 1.4;
+        cursor: help;
+    }
+
+    .address-empty {
+        color: #94a3b8;
+        font-size: 0.85rem;
+    }
+
     /* Username */
     .username {
         font-size: 0.85rem;
@@ -654,6 +693,7 @@
         align-items: center;
         justify-content: center;
         padding: 0;
+        text-decoration: none;
     }
 
     .action-btn:hover {
@@ -785,7 +825,7 @@
     .modal-header {
         display: flex;
         justify-content: space-between;
-        align-items: center;
+        align-items: flex-start;
         padding: 20px 24px;
         border-bottom: 1px solid #e2e8f0;
         background: #fafafa;
@@ -795,6 +835,22 @@
         font-size: 1.2rem;
         font-weight: 600;
         color: #1e293b;
+    }
+
+    .customer-subtitle {
+        font-size: 0.8rem;
+        color: #64748b;
+        margin-top: 4px;
+    }
+
+    .customer-address-modal {
+        font-size: 0.8rem;
+        color: #4CAF50;
+        margin-top: 6px;
+        background: #e8f5e9;
+        padding: 6px 12px;
+        border-radius: 12px;
+        display: inline-block;
     }
 
     .modal-close {
@@ -1068,6 +1124,12 @@
     }
 
     /* Responsive */
+    @media (max-width: 1024px) {
+        .customers-table {
+            min-width: 900px;
+        }
+    }
+
     @media (max-width: 768px) {
         .customers-page {
             padding: 16px;
@@ -1090,10 +1152,6 @@
 
         .search-input-wrapper {
             max-width: 100%;
-        }
-
-        .customers-table {
-            min-width: 800px;
         }
     }
 
